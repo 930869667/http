@@ -26,17 +26,37 @@
 sequenceDiagram
     autonumber
     participant C as 客户端（浏览器 / curl）
-    participant D as DNS 递归解析器
-    participant A as 权威 DNS
+    participant OS as 操作系统名称解析器
+    participant R as 网络配置的递归 DNS 解析器
+    participant Root as 根 DNS
+    participant TLD as 顶级域 DNS
+    participant Auth as 权威 DNS
     participant E as CDN 边缘节点 / TLS 入口
     participant G as 源站网关 / 应用
     participant B as 数据库 / 缓存 / 下游服务
 
-    Note over C,D: 仅在本地 DNS 缓存未命中时执行解析
-    C->>D: 查询域名
-    D->>A: 递归解析所需的 DNS 查询
-    A-->>D: 返回 A / AAAA 等记录
-    D-->>C: 返回目标 IP
+    Note over C,OS: 浏览器有自身缓存时，未命中后才调用操作系统；curl 等通常直接调用操作系统解析接口
+    C->>OS: 请求解析主机名
+    OS->>OS: 检查 hosts 与系统 DNS 缓存
+    alt hosts 或系统 DNS 缓存命中
+        OS-->>C: 返回本地解析结果
+    else 本地无结果
+        OS->>R: 发送递归查询
+        alt 递归解析器缓存命中
+            R-->>OS: 返回缓存的 DNS 答案
+        else 递归解析器缓存未命中
+            Note over R,Auth: 以下委派查询仅在所需记录或委派信息未缓存时发生
+            R->>Root: 迭代查询域名
+            Root-->>R: 返回顶级域 DNS 的委派信息
+            R->>TLD: 查询域名
+            TLD-->>R: 返回权威 DNS 的委派信息
+            R->>Auth: 查询 A / AAAA 等记录
+            Auth-->>R: 返回权威答案（可能包含 CNAME）
+            R->>R: 按 TTL 缓存答案
+            R-->>OS: 返回最终 DNS 答案
+        end
+        OS-->>C: 返回目标 IP
+    end
 
     C->>E: 建立 TCP 或 QUIC 连接
     C->>E: TLS 握手（HTTPS）
@@ -138,26 +158,48 @@ flowchart LR
 
 ### 1.3 DNS 域名解析
 
-DNS 将域名转换为可路由的 IP 地址：
+DNS 把域名映射到 IP 地址。先区分两类常被混为一谈的组件：
+
+- **操作系统名称解析器**（stub resolver，存根解析器）：接收浏览器或应用的本机查询，按操作系统配置检查 `hosts`、系统 DNS 缓存及其他名称服务；命中本地结果时无需发出 DNS 网络查询。不同操作系统、VPN 和名称服务配置可能改变检查顺序。
+- **递归 DNS 解析器**（recursive DNS resolver，也常称 recursive caching resolver）：由网络配置提供，常见于企业/ISP DNS、家庭路由器或公共 DNS 服务。它代表客户端取得最终答案，通常会缓存结果；家庭路由器等设备也可能只负责把查询转发给上游递归解析器。浏览器通常不会直接查询根 DNS。
+
+常见解析流程如下。图中的根、顶级域和权威 DNS 查询只在递归解析器及其上游缓存未命中时发生：
 
 ```mermaid
 flowchart TD
-    A[浏览器缓存] --> B[操作系统缓存 / hosts]
-    B --> C[本地递归 DNS]
-    C --> D[根域名服务器]
-    D --> E[顶级域名服务器]
-    E --> F[权威 DNS]
-    F --> G[A / AAAA / CNAME 记录]
+    A["应用需要解析域名"] --> B{"浏览器 DNS 缓存命中？"}
+    B -->|是| Z["应用获得地址"]
+    B -->|否| C["调用操作系统名称解析器"]
+    C --> D["检查 hosts 与系统 DNS 缓存（顺序因平台而异）"]
+    D --> E{"本地已有结果？"}
+    E -->|是| Z
+    E -->|否| F["向配置的递归 DNS 解析器发送递归查询"]
+    F --> G{"递归解析服务链已有缓存答案？"}
+    G -->|是| R["递归解析器返回缓存答案"]
+    G -->|否| H["递归解析器（或其上游）向根 DNS 查询"]
+    H --> I["根 DNS 返回顶级域 DNS 的委派信息"]
+    I --> J["向顶级域 DNS 查询"]
+    J --> K["顶级域 DNS 返回权威 DNS 的委派信息"]
+    K --> L["向权威 DNS 查询 A / AAAA 等记录"]
+    L --> M["权威 DNS 返回记录（可能是 CNAME）"]
+    M --> N["递归解析器按 TTL 缓存答案"]
+    N --> R
+    R --> O["操作系统名称解析器返回答案"]
+    O --> Z
 ```
 
+- 浏览器 DNS 缓存命中时，通常直接使用缓存结果；未命中时，浏览器调用操作系统名称解析接口。部分浏览器启用 DoH 后会改用其配置的 DNS 服务，因此实际路径可能不同。
+- `hosts` 是本机名称映射，不是 DNS 服务器或 DNS 缓存。操作系统解析器可能先查 `hosts`，再查系统缓存或发出 DNS 查询；具体顺序依平台而异。
+- 操作系统通常向配置的递归解析器发出**递归查询**；递归解析器若无缓存，则通过根 DNS、顶级域 DNS 到权威 DNS 逐级进行**迭代查询**。根 DNS 和顶级域 DNS 通常返回的是下一层服务器的委派信息，而不是目标主机的最终 IP。
+- 权威 DNS 返回请求的记录；若返回 `CNAME`，递归解析器还需解析别名目标，才能得到后续记录。最终答案会按各记录的 `TTL` 缓存，再返回给操作系统和应用。
 - `A` 记录返回 IPv4 地址。
 - `AAAA` 记录返回 IPv6 地址。
 - `CNAME` 表示域名别名。
 - `TTL` 控制解析结果的缓存时间。
-- DoH 与 DoT 可以保护 DNS 查询内容，但不会改变最终域名解析流程。
+- DoH 与 DoT 加密客户端到 DNS 服务的查询传输，但不会改变递归解析器按委派关系取得答案的基本流程。
 - CDN 通常结合 Anycast 或 GSLB，根据用户位置返回最近的边缘节点 (Edge Node)。
 
-冷启动和热缓存的 DNS 耗时可能差异很大，排查时应先确认是否命中浏览器或递归 DNS 缓存。
+冷启动和热缓存的 DNS 耗时可能差异很大；排查时应分别确认浏览器、操作系统和递归解析器的缓存是否命中。
 
 ### 1.4 TCP 传输控制
 
@@ -2097,7 +2139,8 @@ tcp.analysis.zero_window
 | 子网掩码 | Subnet Mask |
 | 默认网关 | Default Gateway |
 | 域名解析缓存 | DNS Cache |
-| 本地递归解析器 | Recursive Resolver |
+| 存根解析器 | Stub Resolver |
+| 递归 DNS 解析器 | Recursive DNS Resolver / Recursive Caching Resolver |
 | 权威域名服务器 | Authoritative DNS Server |
 | 顶级域名服务器 | TLD (Top-Level Domain) Server |
 | 根域名服务器 | Root DNS Server |
