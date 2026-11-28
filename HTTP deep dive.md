@@ -1,6 +1,6 @@
-# HTTP 协议全栈架构与实战实验指南
+# HTTP 协议全栈架构、工程实践与安全参考
 
-> 从底层网络传输、TLS 密码学、协议演进，到抓包实验与高并发架构排错。
+> 覆盖网络传输、TLS、HTTP 语义与演进、浏览器与服务端安全、生产排障及实验验证。
 
 ## 文档导航
 
@@ -11,192 +11,14 @@
 5. [五、浏览器安全模型](#五浏览器安全模型)
 6. [六、缓存与 CDN 分发](#六缓存与-cdn-分发)
 7. [七、网关与实时通信](#七网关与实时通信)
-8. [八、动手实验：基础篇](#八动手实验基础篇)
-9. [九、动手实验：缓存与流式传输](#九动手实验缓存与流式传输)
-10. [十、本地 Python HTTP 实验环境](#十本地-python-http-实验环境)
-11. [十一、Wireshark TCP 抓包实验](#十一wireshark-tcp-抓包实验)
-12. [十二、架构与面试问题](#十二架构与面试问题)
-13. [十三、生产环境排查速查](#十三生产环境排查速查)
-14. [十四、HTTP 完整知识补充与速查](#十四http-完整知识补充与速查)
-
-### 核心技术词汇中英对照
-
-| 中文 | English |
-| --- | --- |
-| 域名系统解析 | DNS (Domain Name System) |
-| 传输控制协议 (TCP) | TCP (Transmission Control Protocol) |
-| 用户数据报协议 (UDP) | UDP (User Datagram Protocol) |
-| 快速 UDP 网络连接协议 | QUIC (Quick UDP Internet Connections) |
-| 传输层安全协议 (TLS) | TLS (Transport Layer Security) |
-| 安全套接字层 (SSL) | SSL (Secure Sockets Layer) |
-| 超文本传输协议 (HTTP) | HTTP (Hypertext Transfer Protocol) |
-| 超文本传输安全协议 (HTTPS) | HTTPS (HTTP Secure) |
-| 内容分发网络 (CDN) | CDN (Content Delivery Network) |
-| 反向代理 (Reverse Proxy) | Reverse Proxy |
-| 正向代理 (Forward Proxy) | Forward Proxy |
-| 同源策略 (SOP) | SOP (Same-Origin Policy) |
-| 跨源资源共享 (CORS) | CORS (Cross-Origin Resource Sharing) |
-| 内容安全策略 (CSP) | CSP (Content Security Policy) |
-| 严格传输安全 (HSTS) | HSTS (HTTP Strict Transport Security) |
-| 跨站请求伪造 (CSRF) | CSRF (Cross-Site Request Forgery) |
-| 跨站脚本攻击 (XSS) | XSS (Cross-Site Scripting) |
-| 会话 | Session |
-| 网站请求伪造令牌 | CSRF Token |
-| 会话令牌 | Session ID (SID) |
-| JSON 网络令牌 | JWT (JSON Web Token) |
-| 授权码模式 | Authorization Code Flow |
-| 公开密钥基础设施 (PKI) | PKI (Public Key Infrastructure) |
-| 证书颁发机构 (CA) | CA (Certificate Authority) |
-| 服务器名称指示 (SNI) | SNI (Server Name Indication) |
-| 应用层协议协商 (ALPN) | ALPN (Application-Layer Protocol Negotiation) |
-| 前向保密 (Forward Secrecy) | Forward Secrecy / PFS (Perfect Forward Secrecy) |
-| 源服务器 (Origin Server) | Origin Server |
-| 边缘节点 (Edge Node) | Edge Node |
-| 回源 (Origin Fetch) | Origin Fetch |
-| 缓存命中 (Cache Hit) | Cache Hit |
-| 缓存未命中 (Cache Miss) | Cache Miss |
-| 强缓存 (Strong Cache) | Strong Cache |
-| 协商缓存 (Negotiation / Revalidation Cache) | Conditional Cache / Revalidation |
-| 实体标签 (ETag) | ETag (Entity Tag) |
-| 内容协商 (Content Negotiation) | Content Negotiation |
-| 分块传输编码 (Chunked Transfer Encoding) | Chunked Transfer Encoding |
-| 范围请求 (Range Request) | Range Request |
-| 长轮询 (Long Polling) | Long Polling |
-| 服务器推送事件 (SSE) | SSE (Server-Sent Events) |
-| 全双工通信协议 (WebSocket) | WebSocket |
-| 远程过程调用框架 (gRPC) | gRPC (gRPC Remote Procedure Calls) |
-| 多路复用 (Multiplexing) | Multiplexing |
-| 队头阻塞 (Head-of-Line Blocking) | HOL Blocking (Head-of-Line Blocking) |
-| 服务端请求伪造 (SSRF) | SSRF (Server-Side Request Forgery) |
-| 请求走私 (HTTP Request Smuggling / Desync) | HTTP Request Smuggling / Desync |
-| 缓存投毒 (Cache Poisoning) | Cache Poisoning |
-| 主机头攻击 (Host Header Attack) | Host Header Attack |
-| 会话劫持 (Session Hijacking) | Session Hijacking |
-| 中间人攻击 (MITM) | MITM (Man-in-the-Middle) |
-| 证书透明度 (Certificate Transparency) | CT (Certificate Transparency) |
-| 在线证书状态协议 (OCSP) | OCSP (Online Certificate Status Protocol) |
-| 授权码交换证明密钥 | PKCE (Proof Key for Code Exchange) |
-| 认证头 | Authorization Header |
-| 持久连接 (Keep-Alive) | Keep-Alive |
-| 连接池 (Connection Pool) | Connection Pool |
-| 限流 (Rate Limiting) | Rate Limiting |
-| 熔断 (Circuit Breaking) | Circuit Breaking |
-| 健康检查 (Health Check) | Health Check |
-| 跨域资源策略 | CORP (Cross-Origin Resource Policy) |
-| 跨源打开者策略 | COOP (Cross-Origin-Opener-Policy) |
-| 跨源嵌入策略 | COEP (Cross-Origin-Embedder-Policy) |
-| 权限策略 (Permissions-Policy) | Permissions-Policy |
-| 信任类型 (Trusted Types) | Trusted Types |
-| 网络地址转换 | NAT (Network Address Translation) |
-| 虚拟专用网络 | VPN (Virtual Private Network) |
-| 网际协议 | IP (Internet Protocol) |
-| 媒体访问控制地址 | MAC (Media Access Control Address) |
-| 地址解析协议 | ARP (Address Resolution Protocol) |
-| 最大传输单元 | MTU (Maximum Transmission Unit) |
-| 最大报文段长度 | MSS (Maximum Segment Size) |
-| 边界网关协议 | BGP (Border Gateway Protocol) |
-| 防火墙 | Firewall |
-| 网络应用防火墙 | WAF (Web Application Firewall) |
-| 入侵检测系统 | IDS (Intrusion Detection System) |
-| 入侵防御系统 | IPS (Intrusion Prevention System) |
-| 分布式拒绝服务攻击 | DDoS (Distributed Denial of Service) |
-| 表示状态转移接口 | REST (Representational State Transfer) |
-| 应用程序接口 | API (Application Programming Interface) |
-| 远程过程调用 | RPC (Remote Procedure Call) |
-| 统一资源标识符 | URI (Uniform Resource Identifier) |
-| 统一资源定位符 | URL (Uniform Resource Locator) |
-| 超文本标记语言 | HTML (HyperText Markup Language) |
-| 层叠样式表 | CSS (Cascading Style Sheets) |
-| JavaScript | JS (JavaScript) |
-| 多用途互联网邮件扩展 | MIME (Multipurpose Internet Mail Extensions) |
-| 访问控制列表 | ACL (Access Control List) |
-| 基于角色的访问控制 | RBAC (Role-Based Access Control) |
-| 基于属性的访问控制 | ABAC (Attribute-Based Access Control) |
-| 身份与访问管理 | IAM (Identity and Access Management) |
-| 单点登录 | SSO (Single Sign-On) |
-| 多因素认证 | MFA (Multi-Factor Authentication) |
-| 一次性密码 | OTP (One-Time Password) |
-| 基于时间的一次性密码 | TOTP (Time-based One-Time Password) |
-| 打开式连接身份认证协议 | OIDC (OpenID Connect) |
-| 安全断言标记语言 | SAML (Security Assertion Markup Language) |
-| 硬件安全模块 | HSM (Hardware Security Module) |
-| X.509 证书 | X.509 Certificate |
-| 主题备用名称 | SAN (Subject Alternative Name) |
-| 证书签名请求 | CSR (Certificate Signing Request) |
-| 证书吊销列表 | CRL (Certificate Revocation List) |
-| 鉴别加密附加数据 | AEAD (Authenticated Encryption with Associated Data) |
-| 基于哈希的密钥派生函数 | HKDF (HMAC-based Key Derivation Function) |
-| 伪随机函数 | PRF (Pseudo-Random Function) |
-| 传输安全握手记录 | TLS Record |
-| 完整握手往返 | Full Handshake RTT |
-| 零往返时间数据 | 0-RTT Early Data |
-| 头部压缩算法 | HPACK / QPACK |
-| 认证算法 | Authentication Algorithm |
-| 对称加密 | Symmetric Encryption |
-| 非对称加密 | Asymmetric Encryption |
-| 交互式消息帧 | WebSocket Frame |
-| 二进制帧协议 | Binary Frame Protocol |
-| 流式传输 | Streaming |
-| 取消流 | Stream Cancellation |
-| 内容编码 | Content-Encoding |
-| 请求压缩 | Request Compression |
-| 响应压缩 | Response Compression |
-| 主动健康检查 | Active Health Check |
-| 被动健康检查 | Passive Health Check |
-| 速率限制器 | Rate Limiter |
-| 熔断器 | Circuit Breaker |
-| 可观测性 | Observability |
-| 分布式追踪 | Distributed Tracing |
-| 请求关联标识 | Request ID / Correlation ID |
-| 安全信息与事件管理 | SIEM (Security Information and Event Management) |
-| 网关 | Gateway |
-| API 网关 | API Gateway |
-| 负载均衡器 | Load Balancer |
-| 缓存 | Cache |
-| 数据库 | Database |
-| 消息队列 | Message Queue |
-| 发布订阅系统 | Pub/Sub (Publish-Subscribe) |
-| 微服务 | Microservice |
-| 服务端 | Server |
-| 客户端 | Client |
-| 浏览器 | Browser |
-| 用户代理 | User Agent |
-| 路由器 | Router |
-| 交换机 | Switch |
-| 网段 | Network Segment |
-| 子网掩码 | Subnet Mask |
-| 默认网关 | Default Gateway |
-| 域名解析缓存 | DNS Cache |
-| 本地递归解析器 | Recursive Resolver |
-| 权威域名服务器 | Authoritative DNS Server |
-| 顶级域名服务器 | TLD (Top-Level Domain) Server |
-| 根域名服务器 | Root DNS Server |
-| 域名系统劫持防护 | DNSSEC (DNS Security Extensions) |
-| 超文本传输安全 | HTTPS (Hypertext Transfer Protocol Secure) |
-| 客户端证书认证 | Mutual TLS / mTLS |
-| 证书撤销 | Certificate Revocation |
-| 证书吊销检查 | Certificate Revocation Checking |
-| 完整性校验 | Integrity Verification |
-| 身份认证 | Authentication |
-| 授权 | Authorization |
-| 加密 | Encryption |
-| 解密 | Decryption |
-| 数字签名 | Digital Signature |
-| 哈希函数 | Hash Function |
-| 密码学随机数 | Cryptographically Secure Random Number |
-| 密钥轮换 | Key Rotation |
-| 密钥撤销 | Key Revocation |
-| 密钥管理系统 | KMS (Key Management Service) |
-| 重放攻击 | Replay Attack |
-| 降级攻击 | Downgrade Attack |
-| 密码套件 | Cipher Suite |
-| 握手协议 | Handshake Protocol |
-| 记录协议 | Record Protocol |
-| 会话恢复 | Session Resumption |
-| 服务端推送 | Server Push |
-| 流量控制 | Flow Control |
-| 选择性丢包 | Selective Packet Loss |
-| 传输错误重传 | Retransmission |
+8. [八、HTTP 完整知识与安全参考](#八http-完整知识与安全参考)
+9. [九、架构与常见故障分析](#九架构与常见故障分析)
+10. [十、生产环境排查速查](#十生产环境排查速查)
+11. [十一、动手实验：基础篇](#十一动手实验基础篇)
+12. [十二、动手实验：缓存与流式传输](#十二动手实验缓存与流式传输)
+13. [十三、本地 Python HTTP 实验环境](#十三本地-python-http-实验环境)
+14. [十四、Wireshark TCP 抓包实验](#十四wireshark-tcp-抓包实验)
+15. [附录：核心技术词汇中英对照](#附录核心技术词汇中英对照)
 
 ## 全链路概览
 
@@ -893,310 +715,11 @@ sequenceDiagram
 
 ---
 
-## 八、动手实验：基础篇
-
-### 8.1 DNS、TCP 与 TLS 耗时
-
-```bash
-curl -v -o /dev/null -s \
-  -w "DNS:%{time_namelookup}s TCP:%{time_connect}s \
-TLS:%{time_appconnect}s TTFB:%{time_starttransfer}s\n" \
-  https://www.cloudflare.com
-```
-
-- `time_namelookup`：DNS 阶段。
-- `time_connect`：TCP 建连完成。
-- `time_appconnect`：TLS 建连完成。
-- `time_starttransfer`：首字节到达时间。
-
-### 8.2 对比 HTTP/1.1 与 HTTP/2
-
-```bash
-curl -I --http1.1 https://www.google.com
-curl -I --http2 https://www.google.com
-```
-
-在 Chrome DevTools 中勾选 `Protocol` 和 `Connection ID`，观察多个资源是否复用相同连接。
-
-### 8.3 Cookie 下发与回传
-
-```bash
-curl -i -L -c cookies.txt \
-  "https://httpbin.org/cookies/set?session_token=abc987"
-
-curl -s -b cookies.txt "https://httpbin.org/cookies"
-```
-
-应观察到 `Set-Cookie` 响应头 (Response Header)以及后续请求自动携带 Cookie。
-
-### 8.4 CORS 预检
-
-在任意网页的 Chrome Console 中执行：
-
-```javascript
-fetch("https://httpbin.org/post", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    "X-Auth": "token"
-  },
-  body: JSON.stringify({ action: "test" })
-});
-```
-
-Network 面板应先看到 OPTIONS 预检，再看到真实 POST。
-
----
-
-## 九、动手实验：缓存与流式传输
-
-### 9.1 强缓存 (Strong Cache)与协商缓存 (Negotiation / Revalidation Cache)
-
-```bash
-curl -I -H 'If-None-Match: "3147526947"' https://www.example.com
-```
-
-- 强缓存 (Strong Cache)命中 (Cache Hit)通常显示 `200 (from memory/disk cache)`。
-- 协商缓存 (Negotiation / Revalidation Cache)未变化时应返回 `304 Not Modified`。
-- 协商缓存 (Negotiation / Revalidation Cache)通常携带 `If-None-Match` 或 `If-Modified-Since`。
-
-### 9.2 CDN 命中
-
-```bash
-curl -I https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js
-```
-
-重点观测：
-
-- `cf-cache-status: HIT`
-- `age`
-- `cf-ray`
-
-### 9.3 断点续传
-
-```bash
-curl -i -H "Range: bytes=0-99" https://www.example.com
-```
-
-预期状态码 (Status Code)为 `206 Partial Content`，并包含：
-
-```text
-Content-Range: bytes 0-99/1256
-Content-Length: 100
-```
-
-### 9.4 SSE 流式推送
-
-```bash
-curl -N -H "Accept: text/event-stream" \
-  https://stream.wikimedia.org/v2/stream/recentchange
-```
-
-SSE 报文使用双换行分隔事件：
-
-```text
-data: {"type":"edit"}
-
-```
-
----
-
-## 十、本地 Python HTTP 实验环境
-
-保存为 `http_lab.py`：
-
-```python
-import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-
-class LabHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == "/login":
-            self.send_response(200)
-            self.send_header("Set-Cookie", "sid=lab_9527; HttpOnly; SameSite=Lax")
-            self.end_headers()
-            self.wfile.write(b"Login success! Cookie set.")
-        elif self.path == "/502":
-            self.send_response(502)
-            self.end_headers()
-            self.wfile.write(b"502 Bad Gateway: Upstream refused.")
-        elif self.path == "/504":
-            time.sleep(5)
-            self.send_response(504)
-            self.end_headers()
-            self.wfile.write(b"504 Gateway Timeout.")
-        elif self.path == "/sse":
-            self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream")
-            self.end_headers()
-            for i in range(1, 5):
-                self.wfile.write(f"data: chunk #{i}\n\n".encode())
-                self.wfile.flush()
-                time.sleep(1)
-
-
-ThreadingHTTPServer(("127.0.0.1", 8080), LabHandler).serve_forever()
-```
-
-运行：
-
-```bash
-python3 http_lab.py
-```
-
-### 10.1 本地验证命令
-
-| 实验 | 命令 |
-| --- | --- |
-| Cookie 下发 | `curl -i -c c.txt http://127.0.0.1:8080/login` |
-| Cookie 回传 | `curl -i -b c.txt http://127.0.0.1:8080/login` |
-| 模拟 502 | `curl -i -w '耗时:%{time_total}s\n' http://127.0.0.1:8080/502` |
-| 模拟 504 | `curl -i -w '耗时:%{time_total}s\n' http://127.0.0.1:8080/504` |
-| SSE 流 | `curl -i -N http://127.0.0.1:8080/sse` |
-
-该实验中的 502 和 504 是直接由 Python 服务端生成，并未真实经过网关和上游；生产排障时应结合网关日志和上游日志分析。
-
----
-
-## 十一、Wireshark TCP 抓包实验
-
-### 11.1 抓包步骤
-
-1. 选择本地回环网卡。
-2. 使用显示过滤器 `tcp.port == 8080`。
-3. 执行：
-
-```bash
-curl -H "Connection: close" http://127.0.0.1:8080/login
-```
-
-### 11.2 常见 TCP 包序列
-
-| 包序号 | 标志位 | 含义 |
-| --- | --- | --- |
-| 1 | SYN | 客户端发起建连 |
-| 2 | SYN, ACK | 服务端确认并返回自身序列号 |
-| 3 | ACK | 握手完成 |
-| 4 | PSH, ACK | 发送 HTTP 请求 |
-| 5 | PSH, ACK | 返回 HTTP 响应 |
-| 6–7 | FIN, ACK / ACK | 一方关闭发送方向 |
-| 8–9 | FIN, ACK / ACK | 对方关闭发送方向并确认 |
-
-### 11.3 常用过滤器
-
-```text
-tcp.port == 8080
-tcp.flags.syn == 1 && tcp.flags.ack == 0
-tcp.flags.fin == 1
-http.request.uri contains "/login"
-tcp.analysis.retransmission
-tcp.analysis.fast_retransmission
-tcp.analysis.zero_window
-```
-
-抓包时应结合 TCP 序列号、ACK、重传标记、窗口状态和 HTTP 解码器综合判断。
-
----
-
-## 十二、架构与面试问题
-
-### 12.1 502 与 504
-
-- 502：网关无法获得有效上游响应，常见于端口拒绝、进程退出、畸形响应或网络不通。
-- 504：请求已到达上游或已建立连接，但上游处理超过网关超时。
-
-排查顺序：
-
-```mermaid
-flowchart TD
-    A[收到 502 / 504] --> B{响应何时出现}
-    B -->|瞬间失败| C[检查监听、DNS、连接拒绝、RST 和畸形响应]
-    B -->|达到超时| D[检查慢查询、锁、外部 RPC 和网关超时配置]
-    C --> E[保留 X-Request-ID 并串联日志]
-    D --> E
-```
-
-### 12.2 TIME_WAIT
-
-大量 TIME_WAIT 通常与主动关闭短连接有关。优先考虑：
-
-1. 网关与上游开启 keepalive。
-2. 使用连接池 (Connection Pool)复用。
-3. 检查是否存在不必要的短连接。
-4. 容量测试后再谨慎调整内核参数。
-
-### 12.3 为什么需要 HTTP/3
-
-HTTP/2 消除了应用层队头阻塞 (Head-of-Line Blocking)，但仍共享一条 TCP 连接。TCP 丢包可能阻塞整条连接中的所有流。
-
-HTTP/3 基于 QUIC，提供独立流重传、弱网恢复和连接迁移。因此 HTTP/3 在丢包率高或网络频繁切换时优势更明显。
-
-### 12.4 为什么 HTTPS 使用混合加密
-
-- ECDHE 用于身份验证和安全协商临时会话密钥。
-- 对称加密用于高效加密大量业务数据。
-- AEAD 算法同时提供机密性和完整性校验。
-
----
-
-## 十三、生产环境排查速查
-
-### 13.1 DevTools 瀑布流
-
-| 阶段 | 常见问题 |
-| --- | --- |
-| Queueing | HTTP/1.1 并发限制或网关排队 |
-| Initial Connection / SSL | 未复用连接、TLS 握手慢或证书问题 |
-| TTFB | 后端、数据库、外部 RPC 或网关处理慢 |
-| Download | 响应体过大、压缩不足或带宽受限 |
-
-### 13.2 状态码 (Status Code)速查
-
-| 状态码 (Status Code) | 含义 |
-| --- | --- |
-| 301 | 永久重定向，可能被长期缓存 |
-| 302 | 临时重定向 |
-| 401 | 未认证或凭据无效 |
-| 403 | 已认证但权限不足或策略拒绝 |
-| 499 | 客户端主动断开，常见于 Nginx |
-| 502 | 网关无法获得有效上游响应 |
-| 504 | 网关等待上游超过超时 |
-
-### 13.3 全链路排障模型
-
-```mermaid
-flowchart TD
-    A[浏览器瀑布流] --> B[DNS / TCP / TLS / TTFB / Download]
-    B --> C[网络慢：DNS、握手、重传、代理 (Proxy)、CDN]
-    B --> D[TTFB 慢：网关、应用、数据库、RPC]
-    B --> E[Download 慢：响应体、压缩、带宽、代理 (Proxy)]
-```
-
-排障时应关联以下信息：
-
-1. `X-Request-ID`。
-2. 客户端和服务端时间戳。
-3. 协议版本与状态码 (Status Code)。
-4. 缓存、灰度版本和最近部署。
-5. 网关、应用、数据库和下游日志。
-
-### 13.4 高并发优化优先级
-
-1. 缓存静态资源并合理压缩。
-2. 限流 (Rate Limiting)、去重和幂等。
-3. 复用连接和连接池 (Connection Pool)。
-4. 异步化慢任务。
-5. 优化数据库、索引和外部 RPC。
-6. 最后再考虑横向扩容。
-
----
-
-## 十四、HTTP 完整知识补充与速查
+## 八、HTTP 完整知识与安全参考
 
 本章集中补充此前章节未展开的 HTTP 通用语义、报文字段、认证机制、代理行为 (Proxy Behavior)和安全边界。
 
-### 14.1 HTTP 请求目标
+### 8.1 HTTP 请求目标
 
 #### HTTP 协议版本演进
 
@@ -1230,7 +753,7 @@ https://user@example.com:8443/api/items?x=1#frag
 
 URL 和 URI 的相对、绝对形式、字符转义、主机规范化都可能影响路由、缓存键 (Cache Key)和安全校验。代理 (Proxy)和应用应统一解析规则，防止不同组件对同一请求产生歧义。
 
-### 14.2 完整方法语义
+### 8.2 完整方法语义
 
 | 方法 | 安全 | 幂等 | 可缓存 | 常见用途 |
 | --- | --- | --- | --- | --- |
@@ -1246,7 +769,7 @@ URL 和 URI 的相对、绝对形式、字符转义、主机规范化都可能�
 
 安全不等于无副作用；幂等不等于只执行一次。业务接口应额外使用幂等键、版本字段和冲突检测。
 
-### 14.3 状态码 (Status Code)完整分类
+### 8.3 状态码 (Status Code)完整分类
 
 #### 1xx：信息性响应
 
@@ -1350,7 +873,7 @@ HTTP/1.1 100 Continue
 | 508 | 检测到循环 |
 | 511 | 网络访问需要认证 |
 
-### 14.4 通用请求头 (Request Header)与响应头 (Response Header)
+### 8.4 通用请求头 (Request Header)与响应头 (Response Header)
 
 #### 身份和主机
 
@@ -1409,7 +932,7 @@ HTTP/1.1 100 Continue
 - `Sec-WebSocket-Key`：WebSocket 握手随机值。
 - `Sec-WebSocket-Accept`：WebSocket 握手响应值。
 
-### 14.5 HTTP 认证
+### 8.5 HTTP 认证
 
 常见认证方式：
 
@@ -1423,7 +946,7 @@ HTTP/1.1 100 Continue
 
 `401` 表示认证缺失或失败；`403` 表示身份有效但没有权限。
 
-### 14.6 条件请求与并发冲突
+### 8.6 条件请求与并发冲突
 
 读操作通常使用：
 
@@ -1441,7 +964,7 @@ If-Unmodified-Since: Wed, 21 Oct 2015 07:28:00 GMT
 
 如果 ETag 不匹配，服务端应返回 `412 Precondition Failed`。乐观锁应使用版本或强 ETag，避免多个客户端覆盖同一资源。
 
-### 14.7 内容编码与压缩
+### 8.7 内容编码与压缩
 
 ```text
 客户端 Accept-Encoding: br, zstd, gzip
@@ -1458,7 +981,7 @@ If-Unmodified-Since: Wed, 21 Oct 2015 07:28:00 GMT
 3. 缓存不同编码的表示。
 4. 不对已经压缩的媒体重复压缩。
 
-### 14.8 分块传输与 Trailer
+### 8.8 分块传输与 Trailer
 
 分块传输适合动态生成且无法预知长度的响应：
 
@@ -1476,7 +999,7 @@ Digest: sha-256=...
 
 分块报文不能同时设置 `Transfer-Encoding: chunked` 和有效的 `Content-Length`；正常情况下代理 (Proxy)应正确保留或重组两种长度语义。
 
-### 14.9 Multipart 与文件上传
+### 8.9 Multipart 与文件上传
 
 常见上传格式：
 
@@ -1495,7 +1018,7 @@ Content-Type: multipart/form-data; boundary=...
 
 还可以使用分块上传、预签名 URL、对象存储直传或 `Expect: 100-continue`。
 
-### 14.10 HTTP、代理 (Proxy)和隧道
+### 8.10 HTTP、代理 (Proxy)和隧道
 
 正向代理 (Forward Proxy)代表客户端访问外部资源；反向代理 (Reverse Proxy)代表服务端提供入口。
 
@@ -1582,7 +1105,7 @@ HTTPS 代理模式 (Proxy Mode)中，代理 (Proxy)通常看不到隧道内的 H
 | 反向代理 (Reverse Proxy) | 通常不暴露客户端 CONNECT，而直接路由上游 | 看应用协议和请求 |
 | WebSocket / WSS | HTTPS 隧道内升级 WebSocket；代理 (Proxy)需同时支持 Upgrade | 明文或加密后取决于代理角色 (Proxy Role) |
 
-### 14.11 HTTP/2 与 HTTP/3 核心机制
+### 8.11 HTTP/2 与 HTTP/3 核心机制
 
 HTTP/2：
 
@@ -1609,7 +1132,7 @@ HTTP/3：
 
 应用层协议协商 (ALPN)时应以实际协议列为准，而不是仅看浏览器地址栏。
 
-### 14.12 HTTP 重定向、重试和幂等
+### 8.12 HTTP 重定向、重试和幂等
 
 重试前应判断：
 
@@ -1629,7 +1152,7 @@ flowchart TD
 - `303` 通常将 POST 动作重定向为 GET。
 - 重定向应限制跳转次数并校验目标安全性。
 
-### 14.13 HTTP 连接管理
+### 8.13 HTTP 连接管理
 
 HTTP/1.1 默认复用连接；关闭连接可用：
 
@@ -1646,7 +1169,7 @@ Connection: close
 - HTTP/2 和 HTTP/3 的流并发。
 - 上游地址变化、健康检查 (Health Check)和慢启动。
 
-### 14.14 HTTP 安全头部与浏览器策略
+### 8.14 HTTP 安全头部与浏览器策略
 
 常见安全头：
 
@@ -1664,9 +1187,9 @@ Connection: close
 
 安全头应按业务风险组合，不能代替输入验证、输出编码、认证、授权和 CSRF 防护。
 
-### 14.15 HTTP 网络安全专题
+### 8.15 HTTP 网络安全专题
 
-#### 14.15.1 请求走私 (HTTP Request Smuggling / Desync)与解析差异
+#### 8.15.1 请求走私 (HTTP Request Smuggling / Desync)与解析差异
 
 HTTP 请求走私 (HTTP Request Smuggling / Desync)主要发生在一条代理到后端连接中，不同组件对请求边界的理解不一致：
 
@@ -1703,7 +1226,7 @@ Content-Length 与 Transfer-Encoding 冲突
 
 不应依赖删除单个头部来修复走私。真正修复应统一规范化和拒绝歧义报文。
 
-#### 14.15.2 主机头攻击 (Host Header Attack)与虚拟主机路由
+#### 8.15.2 主机头攻击 (Host Header Attack)与虚拟主机路由
 
 `Host` 是 HTTP/1.1 的必需字段，反向代理 (Reverse Proxy)、负载均衡 (Load Balancing)器和应用可能同时使用它进行：
 
@@ -1731,7 +1254,7 @@ Content-Length 与 Transfer-Encoding 冲突
 - TLS 证书、SNI 和 Host 同时校验。
 - 配置默认拒绝的虚拟主机，避免未匹配的捕获站点。
 
-#### 14.15.3 SSRF、开放重定向 (Open Redirect)与 DNS 重绑定
+#### 8.15.3 SSRF、开放重定向 (Open Redirect)与 DNS 重绑定
 
 服务端接收用户提供的 URL 时，不能直接使用它访问任意地址。
 
@@ -1767,7 +1290,7 @@ SSRF 防御重点：
 - 重定向前校验协议、主机、端口和开放重定向 (Open Redirect)链。
 - 对外部跳转增加中间确认页并审计来源。
 
-#### 14.15.4 缓存投毒 (Cache Poisoning)与缓存键 (Cache Key)污染
+#### 8.15.4 缓存投毒 (Cache Poisoning)与缓存键 (Cache Key)污染
 
 共享缓存可能缓存攻击者诱导的错误响应，并影响其他用户。
 
@@ -1790,7 +1313,7 @@ SSRF 防御重点：
 - CDN 和源站统一路径、Host、协议和默认头策略。
 - 对未认证对象和多租户对象加租户隔离标识。
 
-#### 14.15.5 CRLF、响应拆分与头部注入
+#### 8.15.5 CRLF、响应拆分与头部注入
 
 HTTP/1.1 头部由 CRLF 分隔。用户输入若未检查就写入响应头 (Response Header)或代理日志 (Proxy Log)，可能产生：
 
@@ -1809,7 +1332,7 @@ HTTP/1.1 头部由 CRLF 分隔。用户输入若未检查就写入响应头 (Res
 - 对文件名使用安全编码，并限制字符集。
 - 使用结构化日志，禁止把原始用户输入直接拼接为日志行。
 
-#### 14.15.6 HTTP/2、HTTP/3 与降级攻击
+#### 8.15.6 HTTP/2、HTTP/3 与降级攻击
 
 HTTP/2 和 HTTP/3 引入伪头部和流语义：
 
@@ -1836,7 +1359,7 @@ HTTP/2 和 HTTP/3 引入伪头部和流语义：
 - 在代理到后端降级处集中规范化请求。
 - 监控单连接高并发、压缩异常和流取消率。
 
-#### 14.15.7 Cookie 和会话安全
+#### 8.15.7 Cookie 和会话安全
 
 安全 Cookie 基线：
 
@@ -1862,7 +1385,7 @@ Set-Cookie: sid=<random>; Secure; HttpOnly; SameSite=Lax; Path=/; __Host-前缀
 - 多租户会话隔离。
 - 服务端撤销和一致性传播延迟。
 
-#### 14.15.8 TLS、证书与降级安全
+#### 8.15.8 TLS、证书与降级安全
 
 部署基线：
 
@@ -1901,7 +1424,7 @@ TLS 1.3 的 0-RTT 需要额外防重放：
 - HSTS、证书固定和证书透明度 (Certificate Transparency)策略配置错误。
 - OCSP 或证书吊销机制不可用时的降级处理。
 
-#### 14.15.9 浏览器现代安全隔离头
+#### 8.15.9 浏览器现代安全隔离头
 
 除 CORS 和 CSP 外，还应了解：
 
@@ -1928,7 +1451,7 @@ TLS 1.3 的 0-RTT 需要额外防重放：
 - Service Worker 缓存投毒 (Cache Poisoning)或作用域劫持。
 - 浏览器插件、扩展和测试证书造成的额外信任边界。
 
-#### 14.15.10 日志、脱敏 (Data Masking)与可观测性安全
+#### 8.15.10 日志、脱敏 (Data Masking)与可观测性安全
 
 HTTP 可观测性应避免将凭据、正文和个人信息写入日志：
 
@@ -1950,7 +1473,7 @@ HTTP 可观测性应避免将凭据、正文和个人信息写入日志：
   -> 关联请求是否成功、失败或被限流 (Rate Limiting)
 ```
 
-#### 14.15.11 HTTP DoS 与资源耗尽 (Resource Exhaustion)
+#### 8.15.11 HTTP DoS 与资源耗尽 (Resource Exhaustion)
 
 HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
 
@@ -1978,9 +1501,9 @@ HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
 
 ---
 
-### 14.16 常见漏掉的 HTTP 知识清单
+### 8.16 HTTP 核心主题核查清单
 
-定期复习以下主题：
+核对以下协议语义、实现边界与安全控制：
 
 - URI、Host、Origin、Referer 和 CORS 的区别。
 - 方法安全性、幂等性 (Idempotency)和可缓存性。
@@ -2004,7 +1527,7 @@ HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
 - CDN 回源 (Origin Fetch)、边缘缓存和源站一致性。
 - 日志脱敏 (Data Masking)、凭据泄露、代理头 (Proxy Header)伪造和缓存投毒 (Cache Poisoning)。
 
-### 14.17 权威规范与进一步阅读
+### 8.17 权威规范与进一步阅读
 
 以下资料来自 IETF、WHATWG 和 MDN，可用于核对协议细节：
 
@@ -2034,11 +1557,481 @@ HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
 | 状态码 (Status Code)索引 | [IANA — HTTP Status Code Registry](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml) |
 | HTTP 头部索引 | [IANA — HTTP Field Name Registry](https://www.iana.org/assignments/http-fields/http-fields.xhtml) |
 
-### 14.18 推荐复习顺序
+## 九、架构与常见故障分析
 
-1. 从 URI、方法、状态码 (Status Code)和报文结构理解 HTTP 语义。
-2. 再理解 TCP、TLS 和不同 HTTP 协议版本如何承载这些语义。
-3. 理解缓存、条件请求、内容协商 (Content Negotiation)和表示选择。
-4. 理解认证、Cookie、CSRF、CORS、CSP 和代理 (Proxy)信任边界。
-5. 理解 CDN、网关、连接池 (Connection Pool)、流式推送和实时通信。
-6. 最后结合抓包、DevTools 和日志完成端到端排障。
+### 9.1 502 与 504 的判别与排查
+
+- 502：网关无法获得有效上游响应，常见于端口拒绝、进程退出、畸形响应或网络不通。
+- 504：请求已到达上游或已建立连接，但上游处理超过网关超时。
+
+排查顺序：
+
+```mermaid
+flowchart TD
+    A[收到 502 / 504] --> B{响应何时出现}
+    B -->|瞬间失败| C[检查监听、DNS、连接拒绝、RST 和畸形响应]
+    B -->|达到超时| D[检查慢查询、锁、外部 RPC 和网关超时配置]
+    C --> E[保留 X-Request-ID 并串联日志]
+    D --> E
+```
+
+### 9.2 TIME_WAIT 的成因与处置
+
+大量 TIME_WAIT 通常与主动关闭短连接有关。优先考虑：
+
+1. 网关与上游开启 keepalive。
+2. 使用连接池 (Connection Pool)复用。
+3. 检查是否存在不必要的短连接。
+4. 容量测试后再谨慎调整内核参数。
+
+### 9.3 HTTP/3 的设计动机与适用场景
+
+HTTP/2 消除了应用层队头阻塞 (Head-of-Line Blocking)，但仍共享一条 TCP 连接。TCP 丢包可能阻塞整条连接中的所有流。
+
+HTTP/3 基于 QUIC，提供独立流重传、弱网恢复和连接迁移。因此 HTTP/3 在丢包率高或网络频繁切换时优势更明显。
+
+### 9.4 HTTPS 混合加密的设计原因
+
+- ECDHE 用于身份验证和安全协商临时会话密钥。
+- 对称加密用于高效加密大量业务数据。
+- AEAD 算法同时提供机密性和完整性校验。
+
+---
+
+## 十、生产环境排查速查
+
+### 10.1 DevTools 瀑布流
+
+| 阶段 | 常见问题 |
+| --- | --- |
+| Queueing | HTTP/1.1 并发限制或网关排队 |
+| Initial Connection / SSL | 未复用连接、TLS 握手慢或证书问题 |
+| TTFB | 后端、数据库、外部 RPC 或网关处理慢 |
+| Download | 响应体过大、压缩不足或带宽受限 |
+
+### 10.2 状态码 (Status Code)速查
+
+| 状态码 (Status Code) | 含义 |
+| --- | --- |
+| 301 | 永久重定向，可能被长期缓存 |
+| 302 | 临时重定向 |
+| 401 | 未认证或凭据无效 |
+| 403 | 已认证但权限不足或策略拒绝 |
+| 499 | 客户端主动断开，常见于 Nginx |
+| 502 | 网关无法获得有效上游响应 |
+| 504 | 网关等待上游超过超时 |
+
+### 10.3 全链路排障模型
+
+```mermaid
+flowchart TD
+    A[浏览器瀑布流] --> B[DNS / TCP / TLS / TTFB / Download]
+    B --> C[网络慢：DNS、握手、重传、代理 (Proxy)、CDN]
+    B --> D[TTFB 慢：网关、应用、数据库、RPC]
+    B --> E[Download 慢：响应体、压缩、带宽、代理 (Proxy)]
+```
+
+排障时应关联以下信息：
+
+1. `X-Request-ID`。
+2. 客户端和服务端时间戳。
+3. 协议版本与状态码 (Status Code)。
+4. 缓存、灰度版本和最近部署。
+5. 网关、应用、数据库和下游日志。
+
+### 10.4 高并发优化优先级
+
+1. 缓存静态资源并合理压缩。
+2. 限流 (Rate Limiting)、去重和幂等。
+3. 复用连接和连接池 (Connection Pool)。
+4. 异步化慢任务。
+5. 优化数据库、索引和外部 RPC。
+6. 最后再考虑横向扩容。
+
+---
+
+## 十一、动手实验：基础篇
+
+### 11.1 DNS、TCP 与 TLS 耗时
+
+```bash
+curl -v -o /dev/null -s \
+  -w "DNS:%{time_namelookup}s TCP:%{time_connect}s \
+TLS:%{time_appconnect}s TTFB:%{time_starttransfer}s\n" \
+  https://www.cloudflare.com
+```
+
+- `time_namelookup`：DNS 阶段。
+- `time_connect`：TCP 建连完成。
+- `time_appconnect`：TLS 建连完成。
+- `time_starttransfer`：首字节到达时间。
+
+### 11.2 对比 HTTP/1.1 与 HTTP/2
+
+```bash
+curl -I --http1.1 https://www.google.com
+curl -I --http2 https://www.google.com
+```
+
+在 Chrome DevTools 中勾选 `Protocol` 和 `Connection ID`，观察多个资源是否复用相同连接。
+
+### 11.3 Cookie 下发与回传
+
+```bash
+curl -i -L -c cookies.txt \
+  "https://httpbin.org/cookies/set?session_token=abc987"
+
+curl -s -b cookies.txt "https://httpbin.org/cookies"
+```
+
+应观察到 `Set-Cookie` 响应头 (Response Header)以及后续请求自动携带 Cookie。
+
+### 11.4 CORS 预检
+
+在任意网页的 Chrome Console 中执行：
+
+```javascript
+fetch("https://httpbin.org/post", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "X-Auth": "token"
+  },
+  body: JSON.stringify({ action: "test" })
+});
+```
+
+Network 面板应先看到 OPTIONS 预检，再看到真实 POST。
+
+---
+
+## 十二、动手实验：缓存与流式传输
+
+### 12.1 强缓存 (Strong Cache)与协商缓存 (Negotiation / Revalidation Cache)
+
+```bash
+curl -I -H 'If-None-Match: "3147526947"' https://www.example.com
+```
+
+- 强缓存 (Strong Cache)命中 (Cache Hit)通常显示 `200 (from memory/disk cache)`。
+- 协商缓存 (Negotiation / Revalidation Cache)未变化时应返回 `304 Not Modified`。
+- 协商缓存 (Negotiation / Revalidation Cache)通常携带 `If-None-Match` 或 `If-Modified-Since`。
+
+### 12.2 CDN 命中
+
+```bash
+curl -I https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js
+```
+
+重点观测：
+
+- `cf-cache-status: HIT`
+- `age`
+- `cf-ray`
+
+### 12.3 断点续传
+
+```bash
+curl -i -H "Range: bytes=0-99" https://www.example.com
+```
+
+预期状态码 (Status Code)为 `206 Partial Content`，并包含：
+
+```text
+Content-Range: bytes 0-99/1256
+Content-Length: 100
+```
+
+### 12.4 SSE 流式推送
+
+```bash
+curl -N -H "Accept: text/event-stream" \
+  https://stream.wikimedia.org/v2/stream/recentchange
+```
+
+SSE 报文使用双换行分隔事件：
+
+```text
+data: {"type":"edit"}
+
+```
+
+---
+
+## 十三、本地 Python HTTP 实验环境
+
+保存为 `http_lab.py`：
+
+```python
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class LabHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/login":
+            self.send_response(200)
+            self.send_header("Set-Cookie", "sid=lab_9527; HttpOnly; SameSite=Lax")
+            self.end_headers()
+            self.wfile.write(b"Login success! Cookie set.")
+        elif self.path == "/502":
+            self.send_response(502)
+            self.end_headers()
+            self.wfile.write(b"502 Bad Gateway: Upstream refused.")
+        elif self.path == "/504":
+            time.sleep(5)
+            self.send_response(504)
+            self.end_headers()
+            self.wfile.write(b"504 Gateway Timeout.")
+        elif self.path == "/sse":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for i in range(1, 5):
+                self.wfile.write(f"data: chunk #{i}\n\n".encode())
+                self.wfile.flush()
+                time.sleep(1)
+
+
+ThreadingHTTPServer(("127.0.0.1", 8080), LabHandler).serve_forever()
+```
+
+运行：
+
+```bash
+python3 http_lab.py
+```
+
+### 13.1 本地验证命令
+
+| 实验 | 命令 |
+| --- | --- |
+| Cookie 下发 | `curl -i -c c.txt http://127.0.0.1:8080/login` |
+| Cookie 回传 | `curl -i -b c.txt http://127.0.0.1:8080/login` |
+| 模拟 502 | `curl -i -w '耗时:%{time_total}s\n' http://127.0.0.1:8080/502` |
+| 模拟 504 | `curl -i -w '耗时:%{time_total}s\n' http://127.0.0.1:8080/504` |
+| SSE 流 | `curl -i -N http://127.0.0.1:8080/sse` |
+
+该实验中的 502 和 504 是直接由 Python 服务端生成，并未真实经过网关和上游；生产排障时应结合网关日志和上游日志分析。
+
+---
+
+## 十四、Wireshark TCP 抓包实验
+
+### 14.1 抓包步骤
+
+1. 选择本地回环网卡。
+2. 使用显示过滤器 `tcp.port == 8080`。
+3. 执行：
+
+```bash
+curl -H "Connection: close" http://127.0.0.1:8080/login
+```
+
+### 14.2 常见 TCP 包序列
+
+| 包序号 | 标志位 | 含义 |
+| --- | --- | --- |
+| 1 | SYN | 客户端发起建连 |
+| 2 | SYN, ACK | 服务端确认并返回自身序列号 |
+| 3 | ACK | 握手完成 |
+| 4 | PSH, ACK | 发送 HTTP 请求 |
+| 5 | PSH, ACK | 返回 HTTP 响应 |
+| 6–7 | FIN, ACK / ACK | 一方关闭发送方向 |
+| 8–9 | FIN, ACK / ACK | 对方关闭发送方向并确认 |
+
+### 14.3 常用过滤器
+
+```text
+tcp.port == 8080
+tcp.flags.syn == 1 && tcp.flags.ack == 0
+tcp.flags.fin == 1
+http.request.uri contains "/login"
+tcp.analysis.retransmission
+tcp.analysis.fast_retransmission
+tcp.analysis.zero_window
+```
+
+抓包时应结合 TCP 序列号、ACK、重传标记、窗口状态和 HTTP 解码器综合判断。
+
+---
+
+
+## 附录：核心技术词汇中英对照
+
+| 中文 | English |
+| --- | --- |
+| 域名系统解析 | DNS (Domain Name System) |
+| 传输控制协议 (TCP) | TCP (Transmission Control Protocol) |
+| 用户数据报协议 (UDP) | UDP (User Datagram Protocol) |
+| 快速 UDP 网络连接协议 | QUIC (Quick UDP Internet Connections) |
+| 传输层安全协议 (TLS) | TLS (Transport Layer Security) |
+| 安全套接字层 (SSL) | SSL (Secure Sockets Layer) |
+| 超文本传输协议 (HTTP) | HTTP (Hypertext Transfer Protocol) |
+| 超文本传输安全协议 (HTTPS) | HTTPS (HTTP Secure) |
+| 内容分发网络 (CDN) | CDN (Content Delivery Network) |
+| 反向代理 (Reverse Proxy) | Reverse Proxy |
+| 正向代理 (Forward Proxy) | Forward Proxy |
+| 同源策略 (SOP) | SOP (Same-Origin Policy) |
+| 跨源资源共享 (CORS) | CORS (Cross-Origin Resource Sharing) |
+| 内容安全策略 (CSP) | CSP (Content Security Policy) |
+| 严格传输安全 (HSTS) | HSTS (HTTP Strict Transport Security) |
+| 跨站请求伪造 (CSRF) | CSRF (Cross-Site Request Forgery) |
+| 跨站脚本攻击 (XSS) | XSS (Cross-Site Scripting) |
+| 会话 | Session |
+| 网站请求伪造令牌 | CSRF Token |
+| 会话令牌 | Session ID (SID) |
+| JSON 网络令牌 | JWT (JSON Web Token) |
+| 授权码模式 | Authorization Code Flow |
+| 公开密钥基础设施 (PKI) | PKI (Public Key Infrastructure) |
+| 证书颁发机构 (CA) | CA (Certificate Authority) |
+| 服务器名称指示 (SNI) | SNI (Server Name Indication) |
+| 应用层协议协商 (ALPN) | ALPN (Application-Layer Protocol Negotiation) |
+| 前向保密 (Forward Secrecy) | Forward Secrecy / PFS (Perfect Forward Secrecy) |
+| 源服务器 (Origin Server) | Origin Server |
+| 边缘节点 (Edge Node) | Edge Node |
+| 回源 (Origin Fetch) | Origin Fetch |
+| 缓存命中 (Cache Hit) | Cache Hit |
+| 缓存未命中 (Cache Miss) | Cache Miss |
+| 强缓存 (Strong Cache) | Strong Cache |
+| 协商缓存 (Negotiation / Revalidation Cache) | Conditional Cache / Revalidation |
+| 实体标签 (ETag) | ETag (Entity Tag) |
+| 内容协商 (Content Negotiation) | Content Negotiation |
+| 分块传输编码 (Chunked Transfer Encoding) | Chunked Transfer Encoding |
+| 范围请求 (Range Request) | Range Request |
+| 长轮询 (Long Polling) | Long Polling |
+| 服务器推送事件 (SSE) | SSE (Server-Sent Events) |
+| 全双工通信协议 (WebSocket) | WebSocket |
+| 远程过程调用框架 (gRPC) | gRPC (gRPC Remote Procedure Calls) |
+| 多路复用 (Multiplexing) | Multiplexing |
+| 队头阻塞 (Head-of-Line Blocking) | HOL Blocking (Head-of-Line Blocking) |
+| 服务端请求伪造 (SSRF) | SSRF (Server-Side Request Forgery) |
+| 请求走私 (HTTP Request Smuggling / Desync) | HTTP Request Smuggling / Desync |
+| 缓存投毒 (Cache Poisoning) | Cache Poisoning |
+| 主机头攻击 (Host Header Attack) | Host Header Attack |
+| 会话劫持 (Session Hijacking) | Session Hijacking |
+| 中间人攻击 (MITM) | MITM (Man-in-the-Middle) |
+| 证书透明度 (Certificate Transparency) | CT (Certificate Transparency) |
+| 在线证书状态协议 (OCSP) | OCSP (Online Certificate Status Protocol) |
+| 授权码交换证明密钥 | PKCE (Proof Key for Code Exchange) |
+| 认证头 | Authorization Header |
+| 持久连接 (Keep-Alive) | Keep-Alive |
+| 连接池 (Connection Pool) | Connection Pool |
+| 限流 (Rate Limiting) | Rate Limiting |
+| 熔断 (Circuit Breaking) | Circuit Breaking |
+| 健康检查 (Health Check) | Health Check |
+| 跨域资源策略 | CORP (Cross-Origin Resource Policy) |
+| 跨源打开者策略 | COOP (Cross-Origin-Opener-Policy) |
+| 跨源嵌入策略 | COEP (Cross-Origin-Embedder-Policy) |
+| 权限策略 (Permissions-Policy) | Permissions-Policy |
+| 信任类型 (Trusted Types) | Trusted Types |
+| 网络地址转换 | NAT (Network Address Translation) |
+| 虚拟专用网络 | VPN (Virtual Private Network) |
+| 网际协议 | IP (Internet Protocol) |
+| 媒体访问控制地址 | MAC (Media Access Control Address) |
+| 地址解析协议 | ARP (Address Resolution Protocol) |
+| 最大传输单元 | MTU (Maximum Transmission Unit) |
+| 最大报文段长度 | MSS (Maximum Segment Size) |
+| 边界网关协议 | BGP (Border Gateway Protocol) |
+| 防火墙 | Firewall |
+| 网络应用防火墙 | WAF (Web Application Firewall) |
+| 入侵检测系统 | IDS (Intrusion Detection System) |
+| 入侵防御系统 | IPS (Intrusion Prevention System) |
+| 分布式拒绝服务攻击 | DDoS (Distributed Denial of Service) |
+| 表示状态转移接口 | REST (Representational State Transfer) |
+| 应用程序接口 | API (Application Programming Interface) |
+| 远程过程调用 | RPC (Remote Procedure Call) |
+| 统一资源标识符 | URI (Uniform Resource Identifier) |
+| 统一资源定位符 | URL (Uniform Resource Locator) |
+| 超文本标记语言 | HTML (HyperText Markup Language) |
+| 层叠样式表 | CSS (Cascading Style Sheets) |
+| JavaScript | JS (JavaScript) |
+| 多用途互联网邮件扩展 | MIME (Multipurpose Internet Mail Extensions) |
+| 访问控制列表 | ACL (Access Control List) |
+| 基于角色的访问控制 | RBAC (Role-Based Access Control) |
+| 基于属性的访问控制 | ABAC (Attribute-Based Access Control) |
+| 身份与访问管理 | IAM (Identity and Access Management) |
+| 单点登录 | SSO (Single Sign-On) |
+| 多因素认证 | MFA (Multi-Factor Authentication) |
+| 一次性密码 | OTP (One-Time Password) |
+| 基于时间的一次性密码 | TOTP (Time-based One-Time Password) |
+| 打开式连接身份认证协议 | OIDC (OpenID Connect) |
+| 安全断言标记语言 | SAML (Security Assertion Markup Language) |
+| 硬件安全模块 | HSM (Hardware Security Module) |
+| X.509 证书 | X.509 Certificate |
+| 主题备用名称 | SAN (Subject Alternative Name) |
+| 证书签名请求 | CSR (Certificate Signing Request) |
+| 证书吊销列表 | CRL (Certificate Revocation List) |
+| 鉴别加密附加数据 | AEAD (Authenticated Encryption with Associated Data) |
+| 基于哈希的密钥派生函数 | HKDF (HMAC-based Key Derivation Function) |
+| 伪随机函数 | PRF (Pseudo-Random Function) |
+| 传输安全握手记录 | TLS Record |
+| 完整握手往返 | Full Handshake RTT |
+| 零往返时间数据 | 0-RTT Early Data |
+| 头部压缩算法 | HPACK / QPACK |
+| 认证算法 | Authentication Algorithm |
+| 对称加密 | Symmetric Encryption |
+| 非对称加密 | Asymmetric Encryption |
+| 交互式消息帧 | WebSocket Frame |
+| 二进制帧协议 | Binary Frame Protocol |
+| 流式传输 | Streaming |
+| 取消流 | Stream Cancellation |
+| 内容编码 | Content-Encoding |
+| 请求压缩 | Request Compression |
+| 响应压缩 | Response Compression |
+| 主动健康检查 | Active Health Check |
+| 被动健康检查 | Passive Health Check |
+| 速率限制器 | Rate Limiter |
+| 熔断器 | Circuit Breaker |
+| 可观测性 | Observability |
+| 分布式追踪 | Distributed Tracing |
+| 请求关联标识 | Request ID / Correlation ID |
+| 安全信息与事件管理 | SIEM (Security Information and Event Management) |
+| 网关 | Gateway |
+| API 网关 | API Gateway |
+| 负载均衡器 | Load Balancer |
+| 缓存 | Cache |
+| 数据库 | Database |
+| 消息队列 | Message Queue |
+| 发布订阅系统 | Pub/Sub (Publish-Subscribe) |
+| 微服务 | Microservice |
+| 服务端 | Server |
+| 客户端 | Client |
+| 浏览器 | Browser |
+| 用户代理 | User Agent |
+| 路由器 | Router |
+| 交换机 | Switch |
+| 网段 | Network Segment |
+| 子网掩码 | Subnet Mask |
+| 默认网关 | Default Gateway |
+| 域名解析缓存 | DNS Cache |
+| 本地递归解析器 | Recursive Resolver |
+| 权威域名服务器 | Authoritative DNS Server |
+| 顶级域名服务器 | TLD (Top-Level Domain) Server |
+| 根域名服务器 | Root DNS Server |
+| 域名系统劫持防护 | DNSSEC (DNS Security Extensions) |
+| 超文本传输安全 | HTTPS (Hypertext Transfer Protocol Secure) |
+| 客户端证书认证 | Mutual TLS / mTLS |
+| 证书撤销 | Certificate Revocation |
+| 证书吊销检查 | Certificate Revocation Checking |
+| 完整性校验 | Integrity Verification |
+| 身份认证 | Authentication |
+| 授权 | Authorization |
+| 加密 | Encryption |
+| 解密 | Decryption |
+| 数字签名 | Digital Signature |
+| 哈希函数 | Hash Function |
+| 密码学随机数 | Cryptographically Secure Random Number |
+| 密钥轮换 | Key Rotation |
+| 密钥撤销 | Key Revocation |
+| 密钥管理系统 | KMS (Key Management Service) |
+| 重放攻击 | Replay Attack |
+| 降级攻击 | Downgrade Attack |
+| 密码套件 | Cipher Suite |
+| 握手协议 | Handshake Protocol |
+| 记录协议 | Record Protocol |
+| 会话恢复 | Session Resumption |
+| 服务端推送 | Server Push |
+| 流量控制 | Flow Control |
+| 选择性丢包 | Selective Packet Loss |
+| 传输错误重传 | Retransmission |
