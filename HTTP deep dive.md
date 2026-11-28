@@ -1556,22 +1556,20 @@ Content-Type: multipart/form-data; boundary=...
 
 ```mermaid
 flowchart LR
-    subgraph F["正向代理：代理代表客户端访问外部源站"]
-        C1["客户端"] -->|请求| P1["正向代理"] -->|转发请求| O1["外部源站"]
-        O1 -. 响应 .-> P1
-        P1 -. 响应 .-> C1
-    end
+    Client["客户端"] -->|请求| ForwardProxy["正向代理"]
+    ForwardProxy -->|代表客户端访问| Origin["外部源站"]
+    Origin -->|响应| ForwardProxy
+    ForwardProxy -->|响应| Client
 ```
 
 ```mermaid
 flowchart LR
-    subgraph R["反向代理：代理代表服务端接收请求"]
-        C2["客户端"] -->|请求| P2["反向代理 / 网关"] -->|按路由转发| A["应用服务"]
-        A -. 响应 .-> P2
-        P2 -. 响应 .-> C2
-        A -->|按需访问| D[("数据库 / 缓存")]
-        D -. 查询结果 .-> A
-    end
+    Client["客户端"] -->|请求| ReverseProxy["反向代理 / 网关"]
+    ReverseProxy -->|按路由转发| App["应用服务"]
+    App -->|查询| Store["数据库 / 缓存"]
+    Store -->|结果| App
+    App -->|响应| ReverseProxy
+    ReverseProxy -->|响应| Client
 ```
 
 反向代理 (Reverse Proxy)应分清连接边界：
@@ -1594,21 +1592,21 @@ Host: example.com:443
 ```mermaid
 sequenceDiagram
     participant C as 客户端
-    participant P as HTTP 代理 (Proxy)
+    participant P as 代理
     participant T as 目标服务器
-    C->>P: 单个 CONNECT 请求：authority example.com:443，Host: example.com:443
-    P->>P: 校验用户、目标、端口与策略
+    C->>P: CONNECT example.com:443
+    P->>P: 校验用户、目标、端口和访问策略
     P->>T: 建立 TCP 连接
-    alt 连接成功
+    alt 目标连接成功
         P-->>C: 200 Connection Established
-        Note over C,P: HTTP CONNECT 阶段结束
-        C->>P: 隧道内数据：TLS ClientHello
-        P->>T: 原样转发字节流
-        T-->>P: 隧道内数据：TLS ServerHello
-        P-->>C: 原样转发字节流
-        Note over C,T: 隧道内通常运行 TLS、HTTP/2 或其他协议
+        Note over C,P: CONNECT 阶段结束，隧道建立
+        C->>P: TLS ClientHello 字节
+        P->>T: 转发隧道数据
+        T-->>P: TLS ServerHello 字节
+        P-->>C: 转发隧道数据
+        Note over C,T: 隧道内运行 TLS 等协议，代理通常不解析内层内容
     else 连接失败
-        P-->>C: 403/502/504 等代理 (Proxy)响应
+        P-->>C: 返回非 2xx 状态码，例如 403、502 或 504
     end
 ```
 
