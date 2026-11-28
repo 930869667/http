@@ -1336,8 +1336,10 @@ sequenceDiagram
     alt 连接成功
         P-->>C: 200 Connection Established
         Note over C,P: HTTP CONNECT 阶段结束
-        C->>T: 经代理传输 TLS ClientHello
-        T-->>C: 经代理传输 TLS ServerHello
+        C->>P: 隧道内数据：TLS ClientHello
+        P->>T: 原样转发字节流
+        T-->>P: 隧道内数据：TLS ServerHello
+        P-->>C: 原样转发字节流
         Note over C,T: 隧道内通常运行 TLS、HTTP/2 或其他协议
     else 连接失败
         P-->>C: 403/502/504 等代理响应
