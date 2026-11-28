@@ -69,7 +69,74 @@ sequenceDiagram
 
 HTTP 不直接负责可靠传输、路由或加密，而是运行在多个网络协议之上。
 
-### 1.1 DNS 域名解析
+### 1.1 TCP/IP 分层模型与 HTTP 的位置
+
+网络协议按职责分层：上层使用下层提供的服务，而不必直接处理下层的传输细节。常见的 TCP/IP 四层模型与 OSI 七层模型是两种观察和教学网络的视角，并非所有协议都能严格一一对应。
+
+| TCP/IP 层 | 对应的 OSI 层（近似） | 主要职责 | 常见协议或技术 |
+| --- | --- | --- | --- |
+| 应用层 (Application Layer) | 应用层、表示层、会话层 | 定义应用间交换的数据和语义 | HTTP、DNS、SMTP |
+| 传输层 (Transport Layer) | 传输层 | 进程间传输、端口复用；TCP 提供可靠有序字节流，UDP 提供数据报 | TCP、UDP；QUIC 运行在 UDP 之上 |
+| 网际层 (Internet Layer) | 网络层 | IP 寻址与跨网络路由 | IPv4、IPv6、ICMP |
+| 链路层 (Link Layer) | 数据链路层、物理层 | 同一链路上的帧传输和物理信号 | Ethernet、Wi-Fi、MAC；ARP 辅助 IPv4 下一跳寻址 |
+
+经典 TCP/IP 四层结构如下；该图展示逻辑分层，具体协议封装路径见下图。
+
+```mermaid
+flowchart TB
+    APP["应用层（Application）：HTTP、DNS、SMTP"]
+    TRANS["传输层（Transport）：TCP、UDP（QUIC 运行于 UDP 之上）"]
+    INTERNET["网际层（Internet）：IPv4、IPv6、ICMP"]
+    ACCESS["网络接口层（Network Access）：Ethernet、Wi-Fi"]
+    APP --> TRANS --> INTERNET --> ACCESS
+```
+
+HTTP 属于应用层协议。客户端先通过 DNS 等机制找到服务地址，再由下层协议逐层承载 HTTP 数据。TLS 不是 TCP/IP 模型中独立的一层；理解 HTTPS 时，通常把 TLS 看作位于 HTTP 与 TCP 之间的安全层。HTTP/3 则通过 QUIC 运行在 UDP 上，QUIC 集成 TLS 1.3 握手与密钥协商。
+
+```mermaid
+flowchart TD
+    H["应用层：HTTP 语义与请求/响应"]
+    H --> H12["HTTP/1.1 或 HTTP/2"]
+    H --> H3["HTTP/3"]
+    H12 -->|HTTPS| TLS["TLS：加密与完整性保护"]
+    H12 -->|明文 HTTP| TCP["TCP：可靠、有序的字节流"]
+    TLS --> TCP
+    H3 --> Q["QUIC：多路复用；集成 TLS 1.3"]
+    Q --> UDP["UDP：数据报传输"]
+    TCP --> IP["网际层：IP 寻址与路由"]
+    UDP --> IP
+    IP --> LINK["链路层：Ethernet / Wi-Fi 帧"]
+    LINK --> PHY["物理介质：电、光或无线信号"]
+```
+
+图中展示的是常见承载路径：HTTP/1.1 和 HTTP/2 可以明文运行，也常通过 TLS 提供 HTTPS；HTTP/3 使用 QUIC/UDP。为突出物理信号，图中将物理介质单独画出；传统 TCP/IP 四层模型通常把它并入链路层。具体实现中，网络设备可能会分片、合并或重传数据，各层边界不一定与应用消息边界一一对应。
+
+### 1.2 数据封装与解封装
+
+发送端从应用层向下传递数据时，各层会加入自己的控制信息；接收端则反向逐层解析。这个过程分别称为封装 (Encapsulation) 和解封装 (Decapsulation)。
+
+```mermaid
+flowchart LR
+    subgraph TCP_PATH["HTTP/1.1、HTTP/2 的常见 HTTPS 路径"]
+        A["HTTP 数据"] --> B["TLS 记录（HTTPS 时）"]
+        B --> C["TCP 段"]
+        C --> D["IP 包"]
+        D --> E["链路层帧"]
+    end
+    subgraph QUIC_PATH["HTTP/3 路径"]
+        F["HTTP/3 帧"] --> G["QUIC 流帧与 QUIC 包"]
+        G --> H["UDP 数据报"]
+        H --> I["IP 包"]
+        I --> J["链路层帧"]
+    end
+```
+
+- 普通 HTTP/1.1 不使用 TLS 时，数据直接进入 TCP；HTTP/1.1 和 HTTP/2 使用 HTTPS 时，TLS 记录由 TCP 承载。
+- HTTP/3 帧通过 QUIC 流传输，QUIC 包由 UDP 数据报承载；QUIC 使用 TLS 1.3 的握手和密钥派生机制，但应用数据由 QUIC 加密，不是传统 TLS 记录。
+- TCP 段、IP 包和链路层帧的大小与边界由传输和网络条件决定，不对应单个 HTTP 请求或响应。
+- 接收端逐层解封装后，HTTP 实现才处理方法、请求目标、头部、状态码和消息体。
+
+### 1.3 DNS 域名解析
 
 DNS 将域名转换为可路由的 IP 地址：
 
@@ -92,7 +159,7 @@ flowchart TD
 
 冷启动和热缓存的 DNS 耗时可能差异很大，排查时应先确认是否命中浏览器或递归 DNS 缓存。
 
-### 1.2 TCP 传输控制
+### 1.4 TCP 传输控制
 
 TCP 为字节流提供可靠、有序、双向传输：
 
@@ -127,7 +194,7 @@ sequenceDiagram
 
 `Seq` 表示发送字节位置，`Ack` 表示期望收到的下一字节位置。TCP 是字节流，不保证应用层报文边界；报文边界由 HTTP 的 `Content-Length` 或分块编码规则决定。
 
-### 1.3 UDP 与 QUIC
+### 1.5 UDP 与 QUIC
 
 UDP 不建立连接，也不保证可靠、有序传输。QUIC 在 UDP 上实现：
 
@@ -143,7 +210,7 @@ UDP 不建立连接，也不保证可靠、有序传输。QUIC 在 UDP 上实现
 | 队头阻塞 (Head-of-Line Blocking) | 一个连接丢包可能阻塞全部数据 | 独立流互不阻塞 |
 | 网络切换 | 通常依赖重新建立连接 | Connection ID 可保持连接上下文 |
 
-### 1.4 IP、ARP 与 MTU
+### 1.6 IP、ARP 与 MTU
 
 - IP 地址用于跨网络寻址。
 - MAC 地址用于下一跳的链路层转发。
