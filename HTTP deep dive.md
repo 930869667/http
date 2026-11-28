@@ -136,45 +136,53 @@ flowchart TD
 
 发送端从应用层向下传递数据时，各层会加入自己的控制信息；接收端则反向逐层解析。这个过程分别称为封装 (Encapsulation) 和解封装 (Decapsulation)。
 
-```mermaid
-flowchart LR
-    subgraph TCP_PATH["HTTP/1.1、HTTP/2 的常见 HTTPS 路径"]
-        A["HTTP 数据"] --> B["TLS 记录（HTTPS 时）"]
-        B --> C["TCP 段"]
-        C --> D["IP 包"]
-        D --> E["链路层帧"]
-    end
-    subgraph QUIC_PATH["HTTP/3 路径"]
-        F["HTTP/3 帧"] --> G["QUIC 流帧与 QUIC 包"]
-        G --> H["UDP 数据报"]
-        H --> I["IP 包"]
-        I --> J["链路层帧"]
-    end
-```
-
-以下示意图进一步标出各层添加或处理的信息。向下发送时逐层封装；接收端则从外到内逐层解析：
+下面的框线表示包含关系：外层数据单元包住内层负载；图中不使用箭头，以免把嵌套关系误读为数据流向。接收端从最外层开始逐层解析。以太网帧尾的 FCS 用于差错检测。
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "20px"}}}%%
 flowchart TB
-    APP["HTTP 应用数据<br/>请求/响应内容，或 HTTP/2、HTTP/3 帧"]
-    TLS["TLS（HTTP/1.1、HTTP/2 使用 HTTPS 时）<br/>TLS 记录头 + 受加密与完整性保护的数据"]
-    TCP["TCP 段<br/>首部：源/目的端口、序号/确认号、标志位、窗口、校验和<br/>负载：TLS 记录或 HTTP 字节"]
-    QUIC["QUIC 包（HTTP/3）<br/>连接 ID、包号等头字段 + 加密且受完整性保护的负载"]
-    UDP["UDP 数据报<br/>首部：源/目的端口、长度、校验和"]
-    IP["IP 包<br/>首部：源/目的 IP、TTL（IPv4）或 Hop Limit（IPv6）、上层协议号等"]
-    LINK["链路层帧（以太网示例）<br/>帧头：源/目的 MAC、类型等；帧尾通常有 FCS"]
-    PHY["物理层<br/>把帧编码为比特并转换成电、光或无线信号；通常不添加类似 IP/TCP 的首部"]
+    subgraph TCP_FRAME["以太网帧：HTTP/1.1、HTTP/2 over TLS/TCP"]
+        direction TB
+        ETH_HEADER["帧头<br/>目的/源 MAC"]
+        subgraph TCP_IP["IP 包"]
+            direction TB
+            IP_HEADER["IP 首部<br/>源/目的 IP · TTL/Hop Limit · 协议号"]
+            subgraph TCP_SEGMENT["TCP 段"]
+                direction TB
+                TCP_HEADER["TCP 首部<br/>端口 · Seq/Ack · 标志位 · 窗口 · 校验和"]
+                subgraph TLS_RECORD["TLS 记录（HTTPS 时）"]
+                    direction TB
+                    TLS_HEADER["TLS 记录头"]
+                    HTTP_DATA["加密保护的 HTTP 数据"]
+                end
+            end
+        end
+        ETH_FCS["帧尾：FCS"]
+    end
 
-    APP -->|HTTP/1.1、HTTP/2 HTTPS| TLS --> TCP
-    APP -->|HTTP/3| QUIC --> UDP
-    APP -->|明文 HTTP/1.1| TCP
-    TCP --> IP
-    UDP --> IP
-    IP --> LINK --> PHY
+    subgraph QUIC_FRAME["以太网帧：HTTP/3 over QUIC/UDP"]
+        direction TB
+        ETH_HEADER_3["帧头<br/>目的/源 MAC"]
+        subgraph QUIC_IP["IP 包"]
+            direction TB
+            IP_HEADER_3["IP 首部<br/>源/目的 IP · TTL/Hop Limit · 协议号"]
+            subgraph UDP_DATAGRAM["UDP 数据报"]
+                direction TB
+                UDP_HEADER["UDP 首部<br/>端口 · 长度 · 校验和"]
+                subgraph QUIC_PACKET["QUIC 包"]
+                    direction TB
+                    QUIC_HEADER["QUIC 头<br/>连接 ID 等"]
+                    HTTP3_DATA["加密保护的 HTTP/3 数据"]
+                end
+            end
+        end
+        ETH_FCS_3["帧尾：FCS"]
+    end
 ```
 
 - 源/目的端口用于区分主机上的传输层通信端点；IP 地址用于标识网络层通信双方。NAT、代理或隧道等中间设备可能改写或封装这些信息。
 - 源/目的 MAC 地址用于当前链路上的帧转发，通常标识本链路的发送方和下一跳；经过路由器时，链路层帧会被重新封装，MAC 地址通常随每一跳改变，而 IP 地址一般保持端到端（NAT 等情况除外）。
+- HTTP/1.1 明文传输时不经过 TLS 记录，HTTP 数据直接作为 TCP 负载；物理层再把链路层帧编码为比特和信号，本身通常不添加类似 IP/TCP 的首部。
 - 图中字段是常见首部信息的概览，不同协议版本、选项和实现会有所不同；网卡卸载等机制也可能让抓包看不到某些链路层字段。
 
 - 普通 HTTP/1.1 不使用 TLS 时，数据直接进入 TCP；HTTP/1.1 和 HTTP/2 使用 HTTPS 时，TLS 记录由 TCP 承载。
