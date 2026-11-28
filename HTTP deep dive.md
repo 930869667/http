@@ -228,4 +228,9 @@ sequenceDiagram
 
     Note over Web,API: 触发条件：携带自定义头 (X-Auth) 或 Content-Type: application/json
     Web->>API: OPTIONS /v1/orders (预检请求)<br/>Origin: https://example.com<br/>Access-Control-Request-Method: POST<br/>Access-Control-Request-Headers: Content-Type, X-Auth
+    API-->>Web: 204 No ContentAccess-Control-Allow-Origin: example.comaccess-control-allow-methods: GET, POST, OPTIONSAccess-Control-Allow-Headers: Content-Type, X-AuthAccess-Control-Max-Age: 86400 (缓存预检结果24小时)
+    Note over Web,API: 预检通过后，发起真实业务请求
+    Web->>API: POST /v1/orders (携带 JSON 载荷与 X-Auth)
+    API-->>Web: 200 OK (返回业务数据)
+```
 
