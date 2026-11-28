@@ -8,17 +8,18 @@
 2. [二、TLS 安全传输](#二tls-安全传输)
 3. [三、HTTP 报文与协议演进](#三http-报文与协议演进)
 4. [四、状态管理、认证与授权](#四状态管理认证与授权)
-5. [五、浏览器安全模型](#五浏览器安全模型)
+5. [五、浏览器、HTTP 安全与隐私](#五浏览器http-安全与隐私)
 6. [六、缓存与 CDN 分发](#六缓存与-cdn-分发)
 7. [七、网关与实时通信](#七网关与实时通信)
-8. [八、HTTP 完整知识与安全参考](#八http-完整知识与安全参考)
+8. [八、HTTP 协议机制与实务参考](#八http-协议机制与实务参考)
 9. [九、架构与常见故障分析](#九架构与常见故障分析)
 10. [十、生产环境排查速查](#十生产环境排查速查)
 11. [十一、动手实验：基础篇](#十一动手实验基础篇)
 12. [十二、动手实验：缓存与流式传输](#十二动手实验缓存与流式传输)
 13. [十三、本地 Python HTTP 实验环境](#十三本地-python-http-实验环境)
 14. [十四、Wireshark TCP 抓包实验](#十四wireshark-tcp-抓包实验)
-15. [附录：核心技术词汇中英对照](#附录核心技术词汇中英对照)
+15. [附录 A：权威规范与进一步阅读](#附录-a权威规范与进一步阅读)
+16. [附录 B：核心技术词汇中英对照](#附录-b核心技术词汇中英对照)
 
 ## 全链路概览
 
@@ -624,7 +625,9 @@ PKCE 防授权码被截获后兑换，`state` 防登录状态被伪造或混淆�
 
 ---
 
-## 五、浏览器安全模型
+## 五、浏览器、HTTP 安全与隐私
+
+本章集中介绍浏览器安全模型、HTTP 攻击面和网络元数据的隐私边界。
 
 ### 5.1 同源策略 (SOP)
 
@@ -654,6 +657,416 @@ CORS 主要限制脚本读取响应，不能替代服务端认证、授权、速
 - 使用 `SameSite`、Origin 校验和 CSRF Token 防御跨站请求伪造 (CSRF)。
 - 使用 `X-Frame-Options` 或 CSP frame-ancestors 防点击劫持 (Clickjacking)。
 - 使用 HSTS 强制浏览器访问 HTTPS。
+
+### 5.4 HTTP 安全头部与浏览器策略
+
+常见安全头：
+
+| 头部 | 用途 |
+| --- | --- |
+| `Content-Security-Policy` | 限制脚本、样式、图片和连接来源 |
+| `HSTS` | 强制 HTTPS |
+| `X-Content-Type-Options: nosniff` | 禁止 MIME 嗅探 |
+| `X-Frame-Options` | 降低页面被 iframe 嵌入风险 |
+| `Referrer-Policy` | 控制 Referer 信息 |
+| `Permissions-Policy` | 限制浏览器功能 |
+| `Cross-Origin-Opener-Policy` | 隔离浏览上下文 |
+| `Cross-Origin-Embedder-Policy` | 控制跨源嵌入资源 |
+| `Cross-Origin-Resource-Policy` | 限制其他站点读取资源 |
+
+安全头应按业务风险组合，不能代替输入验证、输出编码、认证、授权和 CSRF 防护。
+
+### 5.5 请求走私 (HTTP Request Smuggling / Desync)与解析差异
+
+HTTP 请求走私 (HTTP Request Smuggling / Desync)主要发生在一条代理到后端连接中，不同组件对请求边界的理解不一致：
+
+```text
+Content-Length 与 Transfer-Encoding 冲突
+  |
+  v
+代理 (Proxy)选择一个边界解释方式
+  |
+  v
+后端选择另一个边界解释方式
+  |
+  v
+后续字节被拼接成另一条请求
+```
+
+常见触发模式：
+
+- 同时存在 `Content-Length` 和 `Transfer-Encoding: chunked`。
+- 重复的 `Content-Length`。
+- 分块长度语法、观察行或换行不一致。
+- 前置代理 (Proxy)和后端对非法字段、重复字段、混合大小写或注释的处理不同。
+- HTTP/1.1 对外连接复用，但后端对请求边界容错程度不同。
+- HTTP/2 到 HTTP/1.1 下游降级时对伪头部、长度和非法字符的处理不一致。
+
+防御原则：
+
+1. 在入口统一拒绝含歧义的长度和分块字段。
+2. 禁止在代理链 (Proxy Chain)中同时接受、合并或重写互相冲突的长度字段。
+3. 后端优先使用严格解析，不容忍非法换行、重复长度和非法分块语法。
+4. 禁止跨用户复用前端到后端的 HTTP/1.1连接时存在可疑请求。
+5. 使用单一受控代理层 (Proxy Layer)并保持 Nginx、网关和后端配置一致。
+6. 优先使用 HTTP/2 或 HTTP/3 内部通信，并对降级边界做专项测试。
+
+不应依赖删除单个头部来修复走私。真正修复应统一规范化和拒绝歧义报文。
+
+### 5.6 主机头攻击 (Host Header Attack)与虚拟主机路由
+
+`Host` 是 HTTP/1.1 的必需字段，反向代理 (Reverse Proxy)、负载均衡 (Load Balancing)器和应用可能同时使用它进行：
+
+- 虚拟主机选择。
+- 路由和端口识别。
+- 密码重置链接域名生成。
+- 缓存键 (Cache Key)生成。
+- CORS 和 CSRF Origin 校验。
+- HMAC 签名输入。
+
+风险包括：
+
+- 使用未校验的 `Host` 拼接绝对 URL。
+- 接受任意主机名并触发密码重置或令牌泄露。
+- 缓存依据客户端 `Host` 分片不一致。
+- 请求被路由到意外租户、开发环境或管理接口。
+- 代理头 (Proxy Header)和真实目标 Host 互相覆盖。
+
+防御措施：
+
+- 在入口维护精确的允许 Host 白名单。
+- 端口与主机名必须分别校验并规范化。
+- 禁止将用户可控 `Host` 直接用于可信重定向或邮件链接。
+- 缓存键 (Cache Key)明确包含规范化 Host。
+- TLS 证书、SNI 和 Host 同时校验。
+- 配置默认拒绝的虚拟主机，避免未匹配的捕获站点。
+
+### 5.7 SSRF、开放重定向 (Open Redirect)与 DNS 重绑定
+
+服务端接收用户提供的 URL 时，不能直接使用它访问任意地址。
+
+```mermaid
+flowchart TD
+    A["用户提交目标 URL"] --> B["解析并规范化 URL"]
+    B --> C{"协议、主机名、端口和地址是否允许？"}
+    C -->|否| D["拒绝请求"]
+    C -->|是| E["解析域名并取得 IP"]
+    E --> F{"实际连接的 IP 是否仍在允许范围？"}
+    F -->|否| D
+    F -->|是| G["连接到已校验的 IP"]
+    G --> H["按原主机名校验 Host、SNI 与 TLS 证书"]
+    H --> I["发起请求并限制响应大小与超时"]
+    I --> J{"是否收到重定向？"}
+    J -->|否| K["读取受限响应"]
+    J -->|是| L["限制跳转次数并重新校验目标"]
+    L --> B
+```
+
+SSRF 防御重点：
+
+- 只允许 `http` 或 `https`，禁止 `file`、`gopher`、`dict`、`ftp` 等不受控协议。
+- 禁止用户信息段（userinfo）、协议相对 URL 和未经规范化的反斜杠、控制字符。
+- 对十进制、十六进制、八进制、整数、缩写 IPv4 和 IPv4-mapped IPv6 做统一规范化。
+- 禁止回环地址、私有地址、链路本地地址、组播地址和云元数据地址。
+- 对域名解析和实际连接分别做地址校验，防止 DNS 重绑定和 TOCTOU。
+- 禁止或严格限制重定向跳数，并对每次重定向再次校验。
+- 隔离出仅允许外部访问的出站代理或网络区域。
+- 限制出站端口，尤其是 22、25、3306、6379、11211 等敏感端口。
+- 限制响应大小、下载时间、并发量和重定向次数。
+- 不要只过滤字符串前缀或黑名单常见 IP；数字化、编码化和 IPv4-mapped IPv6 等形式都可能绕过。
+
+开放重定向 (Open Redirect)防御：
+
+- 优先使用站内相对路径或预注册目标白名单。
+- 禁止直接使用用户可控 `redirect_url` 拼接为绝对 Location。
+- 重定向前校验协议、主机、端口和开放重定向 (Open Redirect)链。
+- 对外部跳转增加中间确认页并审计来源。
+
+### 5.8 缓存投毒 (Cache Poisoning)与缓存键 (Cache Key)污染
+
+共享缓存可能缓存攻击者诱导的错误响应，并影响其他用户。
+
+常见风险：
+
+- 缓存未包含会影响响应的 `Host`、`Origin`、`Accept-Language` 或自定义头。
+- 未处理未识别参数，但应用根据参数生成外部链接或脚本。
+- 未校验 `X-Forwarded-*` 便据此生成绝对 URL。
+- 缓存了包含用户身份、令牌或个人信息的私有响应。
+- 强缓存 (Strong Cache)配置为动态或鉴权接口。
+- 未对分片缓存、压缩编码和范围请求 (Range Request)的表示做隔离。
+
+防御措施：
+
+- 对动态响应使用 `Cache-Control: no-store` 或 `private`。
+- 缓存键 (Cache Key)明确包含规范化协议、Host、主路径和必要 `Vary` 字段。
+- 对未知查询参数采用规范化或拒绝策略。
+- 设置合理的 `Vary`，避免缓存未按编码、语言和表示分片。
+- 禁止缓存含 `Set-Cookie`、`Authorization` 或个人信息的响应。
+- CDN 和源站统一路径、Host、协议和默认头策略。
+- 对未认证对象和多租户对象加租户隔离标识。
+
+### 5.9 CRLF、响应拆分与头部注入
+
+HTTP/1.1 头部由 CRLF 分隔。用户输入若未检查就写入响应头 (Response Header)或代理日志 (Proxy Log)，可能产生：
+
+- 响应拆分。
+- 注入额外 Set-Cookie。
+- 缓存污染。
+- 请求行或头部被提前结束。
+- 日志伪造和审计记录污染。
+
+现代框架通常会拒绝非法头部字符，但自定义网关、Nginx 配置、代理插件 (Proxy Plugin)和日志模板仍需显式校验。
+
+防御：
+
+- 禁止在头部值中允许裸 CR、LF 或控制字符。
+- 不把用户输入拼接到 `Location`、`Content-Disposition`、Cookie 或代理头 (Proxy Header)中。
+- 对文件名使用安全编码，并限制字符集。
+- 使用结构化日志，禁止把原始用户输入直接拼接为日志行。
+
+### 5.10 HTTP/2、HTTP/3 与降级攻击
+
+HTTP/2 和 HTTP/3 引入伪头部和流语义：
+
+- HTTP/2 必需伪头部：`:method`、`:scheme`、`:authority`、`:path`。
+- HTTP/3 同样使用伪头部，但传输和流控由 QUIC 提供。
+- 边缘代理 (Proxy)和后端降级时必须移除无效伪头部。
+- H2C 明文升级若暴露在互联网，需要额外认证和目标校验。
+- HTTP/2 连接共用多个流，拒绝服务 (Denial of Service, DoS)保护应按连接和流双重控制。
+- 服务端不能假设每个请求都有独立 TCP 连接。
+
+常见风险：
+
+- 下游降级时伪头部冲突、非法 `:authority` 或重复 Host。
+- HTTP/2 请求内多个流共享连接时速率限制配置不一致。
+- 过大 HEADERS 帧、字段压缩膨胀和 HPACK/QPACK 状态异常。
+- 未限制流并发、窗口大小和总请求体大小。
+- 边缘接受明文 h2c，但内部不信任源地址。
+
+防御：
+
+- 限制最大头部大小、头部数量、请求体和流并发。
+- 对伪头部和 Host/Authority 做一致性校验。
+- 禁用不需要的 H2C 明文升级或限制为受信网段。
+- 在代理到后端降级处集中规范化请求。
+- 监控单连接高并发、压缩异常和流取消率。
+
+### 5.11 Cookie 和会话安全
+
+安全 Cookie 基线：
+
+```text
+Set-Cookie: sid=<random>; Secure; HttpOnly; SameSite=Lax; Path=/; __Host-前缀
+```
+
+- 使用 `__Host-` 前缀时不能设置 `Domain`，且应满足 HTTPS 和 `Path=/`。
+- `__Secure-` 前缀要求 Secure 与 HTTPS 上下文，`__Host-` 前缀要求更严格的域和路径限制。
+- `Partitioned` 可用于分区 Cookie（CHIPS），但它不能替代用户数据隔离与服务器端授权。
+- 会话 ID 必须使用密码学安全随机数，登录成功后应轮换。
+- 登出、密码修改和权限变更应主动失效会话或撤销刷新令牌。
+- 避免在 URL、日志、Referer 和错误报告中暴露令牌。
+- Cookie 仅是认证载体之一，服务端仍需授权和对象级访问控制。
+- 防御 CSRF 时应组合 SameSite、Origin/Referer、CSRF Token 和敏感操作重认证。
+- 不要假设 HttpOnly 可以防御全部 XSS 或静态脚本注入。
+
+分布式会话应考虑：
+
+- Redis 连接和密钥安全。
+- 会话固定和并发登录策略。
+- 滚动过期与绝对过期。
+- 多租户会话隔离。
+- 服务端撤销和一致性传播延迟。
+
+### 5.12 TLS、证书与降级安全
+
+部署基线：
+
+- 生产环境只使用 TLS 1.2 或更高版本，优先 TLS 1.3。
+- 禁用 TLS 1.0、TLS 1.1、SSLv2 和 SSLv3。
+- 禁用静态 RSA、RC4、DES、3DES、NULL 和匿名密码套件。
+- 优先 ECDHE 或 TLS 1.3 前向安全密钥交换。
+- 检查证书链 (Certificate Chain)、域名、用途和有效期由客户端严格校验。
+- 在生产浏览器环境启用 HSTS，迁移全部子域名后谨慎考虑 preload。
+- 私钥必须由 HSM、云密钥服务或受限文件权限保护。
+- 建立证书、密钥和中间证书轮换流程。
+- 使用 SNI 选择证书，使用 ALPN 协商应用协议；不要用域名字符串替代证书校验。
+- 双向 TLS（mTLS）适合机密网关、客户端设备和服务间认证，但不能自动保护应用数据。
+- 管理面、数据库和对象存储应优先使用单独的受信网络与最小权限，而不是只依赖证书。
+
+TLS 不能解决：
+
+- 应用逻辑越权。
+- HTTP 到应用的输入校验问题。
+- DNS 污染或错误域名校验。
+- 代理 (Proxy)或服务器上的内容篡改。
+- 日志、数据库和业务缓存泄露。
+- 令牌泄露、受害者操作和用户设备被攻陷。
+
+TLS 1.3 的 0-RTT 需要额外防重放：
+
+- 仅允许幂等或业务上可接受重放的早期请求。
+- 不使用 0-RTT 执行转账、下单、权限变更或删除操作。
+- 应用可结合 `425 Too Early`、幂等键和请求去重。
+
+证书和信任链需要防：
+
+- CA 或私钥被错误颁发和滥用。
+- 培训或测试环境证书被生产客户端意外信任。
+- 中间代理 (Proxy)的自签名证书被管理员证书导入绕过。
+- HSTS、证书固定和证书透明度 (Certificate Transparency)策略配置错误。
+- OCSP 或证书吊销机制不可用时的降级处理。
+
+### 5.13 浏览器现代安全隔离头
+
+除 CORS 和 CSP 外，还应了解：
+
+| 头部或机制 | 防护目标 |
+| --- | --- |
+| `COOP` | 隔离跨源窗口，降低跨文档引用和部分数据泄露 |
+| `COEP` | 要求跨源资源具备适当读取权限 |
+| `CORP` | 限制资源被哪些跨源上下文读取或嵌入 |
+| `Permissions-Policy` | 限制相机、麦克风、地理位置等能力 |
+| `Trusted Types` | 限制危险 DOM sink 的字符串注入 |
+| `Sec-Fetch-*` | 辅助站点识别导航、跨站和资源请求模式 |
+| `Origin-Agent-Cluster` | 请求隔离的 Origin 隔离行为 |
+| Private Network Access | 降低公网页面访问本地或私有网络的风险 |
+
+这些机制不能替代 CORS 和后端授权；浏览器策略只能限制浏览器内部行为，不能阻止直接发起的命令行、脚本或后端请求。
+
+浏览器安全还需防：
+
+- postMessage 缺少严格 `event.origin` 和数据结构校验。
+- iframe sandbox 缺少必要限制或开放多余能力。
+- 点击劫持 (Clickjacking)和拖拽劫持。
+- DOM-based XSS 和模板注入。
+- 混合内容 (Mixed Content)和自动下载。
+- Service Worker 缓存投毒 (Cache Poisoning)或作用域劫持。
+- 浏览器插件、扩展和测试证书造成的额外信任边界。
+
+### 5.14 日志、脱敏 (Data Masking)与可观测性安全
+
+HTTP 可观测性应避免将凭据、正文和个人信息写入日志：
+
+- 不记录完整 `Authorization`、`Cookie`、`Set-Cookie` 和 API Key。
+- 对 Query 参数按字段脱敏 (Data Masking)，不应只删除一部分密钥。
+- 不记录完整请求体或上传文件内容。
+- 日志中使用随机或可关联的 `X-Request-ID`。
+- 限制日志保存周期并控制访问权限。
+- 对代理头 (Proxy Header)伪造和用户提供的请求标识做规范化。
+- 防止换行、控制字符和二进制数据破坏日志格式。
+
+审计日志应能回答：
+
+```text
+谁在何时访问了哪个租户和资源
+  -> 使用了何种方法与状态码 (Status Code)
+  -> 来源 IP 和受信代理链 (Proxy Chain)是什么
+  -> 是否经过重定向、缓存或代理 (Proxy)
+  -> 关联请求是否成功、失败或被限流 (Rate Limiting)
+```
+
+### 5.15 HTTP DoS 与资源耗尽 (Resource Exhaustion)
+
+HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
+
+- 大请求体和大响应体。
+- 高并发慢速请求与慢速响应。
+- 缺少超时的长轮询 (Long Polling)和 SSE。
+- 无限重定向和循环重定向。
+- 大量分片、复杂 Multipart 和嵌套压缩。
+- 高并发 WebSocket、代理隧道 (Proxy Tunnel)或流式连接。
+- HPACK/QPACK 头部压缩膨胀。
+- 未限制的 Range、分页和批量接口。
+- 过量 HTTP/2 流取消、RESET 或 Rapid Reset 模式。
+- 用户可控正则、内容协商 (Content Negotiation)和业务查询。
+- 空闲连接池 (Connection Pool)耗尽、内核端口耗尽和线程池耗尽。
+
+防御措施：
+
+- 限制头部、URL、请求体、响应体和压缩后与解压后大小。
+- 区分连接超时、空闲超时、读取超时、响应超时和总超时。
+- 限流 (Rate Limiting)应覆盖 IP、用户、租户、API 和业务操作。
+- 对 WebSocket、SSE、CONNECT 和慢流设置独立并发和带宽限制。
+- 对 HTTP/2 和 HTTP/3 限制流并发、流取消率、头部膨胀和每连接请求数。
+- 使用熔断 (Circuit Breaking)、隔离和快速失败，不让慢下游拖垮线程池。
+- CDN 和网关应尽量在入口吸收异常流量。
+
+---
+
+### 5.16 网络与浏览器隐私泄露 (Network and Browser Privacy Exposure)
+
+HTTPS 加密 HTTP 内容，但不等于匿名通信，也不会自动隐藏所有网络元数据。不同观察者能看到的信息不同：
+
+| 观察者 | 可能看到的信息 |
+| --- | --- |
+| 本地网络或链路观察者 | 未加密 DNS 查询、目标 IP、连接时间和流量大小；未成功协商 ECH 时还可能看到 SNI。经 VPN 隧道传输时，通常只能看到 VPN 入口，而非隧道内目标 IP |
+| 递归 DNS 服务 | 其收到的域名查询、时间及查询来源地址；DoH/DoT 不会对该解析服务隐藏查询内容 |
+| 网站、CDN 或反向代理 | 连接来源 IP、解密后的 HTTP 头部和 Cookie、Referer，以及可用于关联请求的标识 |
+| WebRTC 应用、对端或 STUN/TURN 服务 | 取决于 ICE 候选类型和连接策略，可能获得本地地址、NAT 映射后的公网地址或中继地址 |
+
+#### DNS 查询泄露 (DNS Leak)
+
+DNS 泄露通常指查询意外发送到预期信任边界之外的解析服务，例如 VPN 已连接，但浏览器或操作系统仍通过本地网络向其他 DNS 服务查询。它不只是“DNS 使用明文”的同义词。
+
+- 普通 DNS 通常通过 UDP 或 TCP 53 端口传输；未加密时，链路上的观察者可能读取或篡改查询。
+- DNS over TLS (DoT) 和 DNS over HTTPS (DoH) 加密客户端到所选解析服务之间的传输，可减少沿途观察和篡改；但所选解析服务仍能看到查询，且目标 IP、连接时间等信息不因此消失。
+- DNSSEC 用于验证 DNS 数据来源和完整性，不提供查询内容的机密性。
+- 分流 VPN、IPv6、浏览器自带 DoH、操作系统解析配置和企业策略可能让 DNS 请求走不同路径；需要将它们作为一个整体检查。
+
+缓解措施：
+
+- 明确选择并信任递归 DNS 服务，了解其日志和隐私政策。
+- 让操作系统、浏览器、VPN 和 IPv4/IPv6 的 DNS 配置符合预期；确认 VPN 是否接管 DNS，以及浏览器是否使用独立 DoH 服务。
+- 在受管网络中通过出站策略限制非预期 DNS 路径，并兼顾 DoH、DoT 等加密 DNS 服务及业务兼容性。
+- 不要把 DNSSEC 误当作 DNS 隐私保护，也不要把 DoH/DoT 误当作对解析服务匿名。
+
+#### SNI 暴露与加密客户端问候 (SNI Exposure and Encrypted ClientHello, ECH)
+
+服务器名称指示 (SNI, Server Name Indication) 通常位于 TLS ClientHello 中。即使使用 TLS 1.3，在成功协商 ECH 之前，普通 ClientHello 中的 SNI 仍可能被链路观察者读取；TLS 加密 HTTP 内容并不自动隐藏它。SNI 暴露的是主机名，不是 URL 路径、查询参数或 HTTP 正文。
+
+加密客户端问候 (ECH, Encrypted ClientHello) 可在客户端与服务端支持并成功协商时，加密包含真实 SNI 的内部 ClientHello。ECH 配置通常通过 DNS HTTPS/SVCB 记录等机制发布。它不能单独隐藏 DNS 查询、目标 IP、连接时间或流量大小；外层 ClientHello 仍可能显示公开名称等信息。若 ECH 配置缺失、客户端/服务端不支持或协商未成功，真实 SNI 仍可能暴露。
+
+- 使用 HTTPS 只能保护应用数据，不代表 SNI 已隐藏。
+- ECH 需要客户端、服务端/CDN 和 ECH 配置发布链路共同支持；应验证实际协商结果，而非只看客户端是否声称支持。
+- 加密 DNS 可减少链路观察者看到域名查询，但解析服务仍知道查询内容；ECH 也不会隐藏连接目标 IP。
+- 企业代理、审计和域名路由可能依赖 SNI；部署 ECH 时应同时评估兼容性、路由和可观测性。
+
+#### WebRTC ICE 候选地址泄露 (WebRTC ICE Candidate Address Exposure)
+
+WebRTC 使用交互式连通性建立 (ICE, Interactive Connectivity Establishment) 收集并测试候选网络路径。候选地址可能被页面脚本读取，并通过信令 (Signaling)发送给通信对端：
+
+| ICE 候选类型 | 含义 | 隐私边界 |
+| --- | --- | --- |
+| 主机候选 (Host Candidate) | 本机网络接口上的地址 | 现代浏览器可能用 mDNS 名称替代本地 IP，减少其向远端暴露；具体行为依浏览器与策略而异 |
+| 服务器反射候选 (Server-Reflexive Candidate, `srflx`) | STUN 服务器观察到的 NAT 映射地址 | 可能暴露用户的公网出口 IP 和端口 |
+| 中继候选 (Relay Candidate) | TURN 中继分配的地址 | 对端通常看到中继地址；TURN 服务仍能观察到与其建立连接的客户端网络地址 |
+
+WebRTC 使用 ICE/STUN 的 UDP 流量不一定经过普通 HTTP 代理，也不一定自动遵循 VPN 的预期路由；分流、IPv6 或隧道策略不一致时，可能暴露原始网络地址。现代浏览器的 mDNS 候选隐藏不能遮蔽公网 `srflx` 候选，也不应被当作完整匿名保护。摄像头/麦克风权限提示也不是 WebRTC 地址暴露的通用防线。
+
+缓解措施：
+
+- 对不可信站点和第三方脚本限制访问，并审查浏览器 WebRTC 隐私策略。
+- 若要求对通信对端隐藏直连地址，在应用支持时采用仅中继 (relay-only) 的 TURN 策略；这会增加延迟和中继成本，且 TURN 服务仍属于信任边界。
+- 验证 VPN 是否覆盖 WebRTC 所需的 UDP、IPv4 和 IPv6 流量；仅配置浏览器 HTTP/SOCKS 代理并不保证覆盖 ICE。
+- 不需要 WebRTC 时，可按组织策略限制或禁用相关能力；不要将其作为所有用户的默认建议。
+
+#### 其他 HTTP 与浏览器元数据暴露
+
+- Referer 头部 (Referer Header) 可能包含来源页面信息。现代浏览器通常采用 `strict-origin-when-cross-origin`，但同源请求仍可能包含完整 URL；策略和浏览器行为需实际确认。
+- 不要把口令、访问令牌或其他敏感值放进 URL 查询参数；URL 可能进入浏览器历史、访问日志、分析系统和 Referer。
+- 网站在 TLS 终止后能读取 HTTP 头部、Cookie 和请求内容；用户代理 (User Agent)、Accept-Language、Client Hints 等信息也可能参与用户关联或浏览器指纹 (Browser Fingerprinting)。
+- TLS/HTTP 流量的目标 IP、连接时序和数据大小等流量元数据 (Traffic Metadata)可能被用于流量分析 (Traffic Analysis)，但链路观察者通常无法据此直接读取 HTTPS 正文。
+- 对外部跳转和敏感页面设置合适的 Referrer-Policy；日志和分析系统应最小化收集并脱敏标识符。
+
+---
+
+### 5.17 安全与隐私核查清单
+
+核对应用、网络与浏览器的安全边界及隐私暴露面：
+
+- CSP、HSTS、CORS、SameSite 和 CSRF 防护。
+- 日志脱敏 (Data Masking)、凭据泄露、代理头 (Proxy Header)伪造和缓存投毒 (Cache Poisoning)。
+- DNS 泄露、SNI/ECH 可见性、WebRTC ICE 候选地址，以及 Referer 和流量元数据的隐私边界。
 
 ---
 
@@ -834,9 +1247,9 @@ sequenceDiagram
 
 ---
 
-## 八、HTTP 完整知识与安全参考
+## 八、HTTP 协议机制与实务参考
 
-本章集中补充此前章节未展开的 HTTP 通用语义、报文字段、认证机制、代理行为 (Proxy Behavior)和安全边界。
+本章集中整理 HTTP 通用语义、报文结构、方法和状态码、头部、代理、连接管理及协议版本机制，作为核心章节的扩展参考。
 
 ### 8.1 HTTP 请求目标
 
@@ -1293,413 +1706,9 @@ Connection: close
 - HTTP/2 和 HTTP/3 的流并发。
 - 上游地址变化、健康检查 (Health Check)和慢启动。
 
-### 8.14 HTTP 安全头部与浏览器策略
+### 8.14 HTTP 核心主题核查清单
 
-常见安全头：
-
-| 头部 | 用途 |
-| --- | --- |
-| `Content-Security-Policy` | 限制脚本、样式、图片和连接来源 |
-| `HSTS` | 强制 HTTPS |
-| `X-Content-Type-Options: nosniff` | 禁止 MIME 嗅探 |
-| `X-Frame-Options` | 降低页面被 iframe 嵌入风险 |
-| `Referrer-Policy` | 控制 Referer 信息 |
-| `Permissions-Policy` | 限制浏览器功能 |
-| `Cross-Origin-Opener-Policy` | 隔离浏览上下文 |
-| `Cross-Origin-Embedder-Policy` | 控制跨源嵌入资源 |
-| `Cross-Origin-Resource-Policy` | 限制其他站点读取资源 |
-
-安全头应按业务风险组合，不能代替输入验证、输出编码、认证、授权和 CSRF 防护。
-
-### 8.15 HTTP 网络安全专题
-
-#### 8.15.1 请求走私 (HTTP Request Smuggling / Desync)与解析差异
-
-HTTP 请求走私 (HTTP Request Smuggling / Desync)主要发生在一条代理到后端连接中，不同组件对请求边界的理解不一致：
-
-```text
-Content-Length 与 Transfer-Encoding 冲突
-  |
-  v
-代理 (Proxy)选择一个边界解释方式
-  |
-  v
-后端选择另一个边界解释方式
-  |
-  v
-后续字节被拼接成另一条请求
-```
-
-常见触发模式：
-
-- 同时存在 `Content-Length` 和 `Transfer-Encoding: chunked`。
-- 重复的 `Content-Length`。
-- 分块长度语法、观察行或换行不一致。
-- 前置代理 (Proxy)和后端对非法字段、重复字段、混合大小写或注释的处理不同。
-- HTTP/1.1 对外连接复用，但后端对请求边界容错程度不同。
-- HTTP/2 到 HTTP/1.1 下游降级时对伪头部、长度和非法字符的处理不一致。
-
-防御原则：
-
-1. 在入口统一拒绝含歧义的长度和分块字段。
-2. 禁止在代理链 (Proxy Chain)中同时接受、合并或重写互相冲突的长度字段。
-3. 后端优先使用严格解析，不容忍非法换行、重复长度和非法分块语法。
-4. 禁止跨用户复用前端到后端的 HTTP/1.1连接时存在可疑请求。
-5. 使用单一受控代理层 (Proxy Layer)并保持 Nginx、网关和后端配置一致。
-6. 优先使用 HTTP/2 或 HTTP/3 内部通信，并对降级边界做专项测试。
-
-不应依赖删除单个头部来修复走私。真正修复应统一规范化和拒绝歧义报文。
-
-#### 8.15.2 主机头攻击 (Host Header Attack)与虚拟主机路由
-
-`Host` 是 HTTP/1.1 的必需字段，反向代理 (Reverse Proxy)、负载均衡 (Load Balancing)器和应用可能同时使用它进行：
-
-- 虚拟主机选择。
-- 路由和端口识别。
-- 密码重置链接域名生成。
-- 缓存键 (Cache Key)生成。
-- CORS 和 CSRF Origin 校验。
-- HMAC 签名输入。
-
-风险包括：
-
-- 使用未校验的 `Host` 拼接绝对 URL。
-- 接受任意主机名并触发密码重置或令牌泄露。
-- 缓存依据客户端 `Host` 分片不一致。
-- 请求被路由到意外租户、开发环境或管理接口。
-- 代理头 (Proxy Header)和真实目标 Host 互相覆盖。
-
-防御措施：
-
-- 在入口维护精确的允许 Host 白名单。
-- 端口与主机名必须分别校验并规范化。
-- 禁止将用户可控 `Host` 直接用于可信重定向或邮件链接。
-- 缓存键 (Cache Key)明确包含规范化 Host。
-- TLS 证书、SNI 和 Host 同时校验。
-- 配置默认拒绝的虚拟主机，避免未匹配的捕获站点。
-
-#### 8.15.3 SSRF、开放重定向 (Open Redirect)与 DNS 重绑定
-
-服务端接收用户提供的 URL 时，不能直接使用它访问任意地址。
-
-```mermaid
-flowchart TD
-    A["用户提交目标 URL"] --> B["解析并规范化 URL"]
-    B --> C{"协议、主机名、端口和地址是否允许？"}
-    C -->|否| D["拒绝请求"]
-    C -->|是| E["解析域名并取得 IP"]
-    E --> F{"实际连接的 IP 是否仍在允许范围？"}
-    F -->|否| D
-    F -->|是| G["连接到已校验的 IP"]
-    G --> H["按原主机名校验 Host、SNI 与 TLS 证书"]
-    H --> I["发起请求并限制响应大小与超时"]
-    I --> J{"是否收到重定向？"}
-    J -->|否| K["读取受限响应"]
-    J -->|是| L["限制跳转次数并重新校验目标"]
-    L --> B
-```
-
-SSRF 防御重点：
-
-- 只允许 `http` 或 `https`，禁止 `file`、`gopher`、`dict`、`ftp` 等不受控协议。
-- 禁止用户信息段（userinfo）、协议相对 URL 和未经规范化的反斜杠、控制字符。
-- 对十进制、十六进制、八进制、整数、缩写 IPv4 和 IPv4-mapped IPv6 做统一规范化。
-- 禁止回环地址、私有地址、链路本地地址、组播地址和云元数据地址。
-- 对域名解析和实际连接分别做地址校验，防止 DNS 重绑定和 TOCTOU。
-- 禁止或严格限制重定向跳数，并对每次重定向再次校验。
-- 隔离出仅允许外部访问的出站代理或网络区域。
-- 限制出站端口，尤其是 22、25、3306、6379、11211 等敏感端口。
-- 限制响应大小、下载时间、并发量和重定向次数。
-- 不要只过滤字符串前缀或黑名单常见 IP；数字化、编码化和 IPv4-mapped IPv6 等形式都可能绕过。
-
-开放重定向 (Open Redirect)防御：
-
-- 优先使用站内相对路径或预注册目标白名单。
-- 禁止直接使用用户可控 `redirect_url` 拼接为绝对 Location。
-- 重定向前校验协议、主机、端口和开放重定向 (Open Redirect)链。
-- 对外部跳转增加中间确认页并审计来源。
-
-#### 8.15.4 缓存投毒 (Cache Poisoning)与缓存键 (Cache Key)污染
-
-共享缓存可能缓存攻击者诱导的错误响应，并影响其他用户。
-
-常见风险：
-
-- 缓存未包含会影响响应的 `Host`、`Origin`、`Accept-Language` 或自定义头。
-- 未处理未识别参数，但应用根据参数生成外部链接或脚本。
-- 未校验 `X-Forwarded-*` 便据此生成绝对 URL。
-- 缓存了包含用户身份、令牌或个人信息的私有响应。
-- 强缓存 (Strong Cache)配置为动态或鉴权接口。
-- 未对分片缓存、压缩编码和范围请求 (Range Request)的表示做隔离。
-
-防御措施：
-
-- 对动态响应使用 `Cache-Control: no-store` 或 `private`。
-- 缓存键 (Cache Key)明确包含规范化协议、Host、主路径和必要 `Vary` 字段。
-- 对未知查询参数采用规范化或拒绝策略。
-- 设置合理的 `Vary`，避免缓存未按编码、语言和表示分片。
-- 禁止缓存含 `Set-Cookie`、`Authorization` 或个人信息的响应。
-- CDN 和源站统一路径、Host、协议和默认头策略。
-- 对未认证对象和多租户对象加租户隔离标识。
-
-#### 8.15.5 CRLF、响应拆分与头部注入
-
-HTTP/1.1 头部由 CRLF 分隔。用户输入若未检查就写入响应头 (Response Header)或代理日志 (Proxy Log)，可能产生：
-
-- 响应拆分。
-- 注入额外 Set-Cookie。
-- 缓存污染。
-- 请求行或头部被提前结束。
-- 日志伪造和审计记录污染。
-
-现代框架通常会拒绝非法头部字符，但自定义网关、Nginx 配置、代理插件 (Proxy Plugin)和日志模板仍需显式校验。
-
-防御：
-
-- 禁止在头部值中允许裸 CR、LF 或控制字符。
-- 不把用户输入拼接到 `Location`、`Content-Disposition`、Cookie 或代理头 (Proxy Header)中。
-- 对文件名使用安全编码，并限制字符集。
-- 使用结构化日志，禁止把原始用户输入直接拼接为日志行。
-
-#### 8.15.6 HTTP/2、HTTP/3 与降级攻击
-
-HTTP/2 和 HTTP/3 引入伪头部和流语义：
-
-- HTTP/2 必需伪头部：`:method`、`:scheme`、`:authority`、`:path`。
-- HTTP/3 同样使用伪头部，但传输和流控由 QUIC 提供。
-- 边缘代理 (Proxy)和后端降级时必须移除无效伪头部。
-- H2C 明文升级若暴露在互联网，需要额外认证和目标校验。
-- HTTP/2 连接共用多个流，拒绝服务 (Denial of Service, DoS)保护应按连接和流双重控制。
-- 服务端不能假设每个请求都有独立 TCP 连接。
-
-常见风险：
-
-- 下游降级时伪头部冲突、非法 `:authority` 或重复 Host。
-- HTTP/2 请求内多个流共享连接时速率限制配置不一致。
-- 过大 HEADERS 帧、字段压缩膨胀和 HPACK/QPACK 状态异常。
-- 未限制流并发、窗口大小和总请求体大小。
-- 边缘接受明文 h2c，但内部不信任源地址。
-
-防御：
-
-- 限制最大头部大小、头部数量、请求体和流并发。
-- 对伪头部和 Host/Authority 做一致性校验。
-- 禁用不需要的 H2C 明文升级或限制为受信网段。
-- 在代理到后端降级处集中规范化请求。
-- 监控单连接高并发、压缩异常和流取消率。
-
-#### 8.15.7 Cookie 和会话安全
-
-安全 Cookie 基线：
-
-```text
-Set-Cookie: sid=<random>; Secure; HttpOnly; SameSite=Lax; Path=/; __Host-前缀
-```
-
-- 使用 `__Host-` 前缀时不能设置 `Domain`，且应满足 HTTPS 和 `Path=/`。
-- `__Secure-` 前缀要求 Secure 与 HTTPS 上下文，`__Host-` 前缀要求更严格的域和路径限制。
-- `Partitioned` 可用于分区 Cookie（CHIPS），但它不能替代用户数据隔离与服务器端授权。
-- 会话 ID 必须使用密码学安全随机数，登录成功后应轮换。
-- 登出、密码修改和权限变更应主动失效会话或撤销刷新令牌。
-- 避免在 URL、日志、Referer 和错误报告中暴露令牌。
-- Cookie 仅是认证载体之一，服务端仍需授权和对象级访问控制。
-- 防御 CSRF 时应组合 SameSite、Origin/Referer、CSRF Token 和敏感操作重认证。
-- 不要假设 HttpOnly 可以防御全部 XSS 或静态脚本注入。
-
-分布式会话应考虑：
-
-- Redis 连接和密钥安全。
-- 会话固定和并发登录策略。
-- 滚动过期与绝对过期。
-- 多租户会话隔离。
-- 服务端撤销和一致性传播延迟。
-
-#### 8.15.8 TLS、证书与降级安全
-
-部署基线：
-
-- 生产环境只使用 TLS 1.2 或更高版本，优先 TLS 1.3。
-- 禁用 TLS 1.0、TLS 1.1、SSLv2 和 SSLv3。
-- 禁用静态 RSA、RC4、DES、3DES、NULL 和匿名密码套件。
-- 优先 ECDHE 或 TLS 1.3 前向安全密钥交换。
-- 检查证书链 (Certificate Chain)、域名、用途和有效期由客户端严格校验。
-- 在生产浏览器环境启用 HSTS，迁移全部子域名后谨慎考虑 preload。
-- 私钥必须由 HSM、云密钥服务或受限文件权限保护。
-- 建立证书、密钥和中间证书轮换流程。
-- 使用 SNI 选择证书，使用 ALPN 协商应用协议；不要用域名字符串替代证书校验。
-- 双向 TLS（mTLS）适合机密网关、客户端设备和服务间认证，但不能自动保护应用数据。
-- 管理面、数据库和对象存储应优先使用单独的受信网络与最小权限，而不是只依赖证书。
-
-TLS 不能解决：
-
-- 应用逻辑越权。
-- HTTP 到应用的输入校验问题。
-- DNS 污染或错误域名校验。
-- 代理 (Proxy)或服务器上的内容篡改。
-- 日志、数据库和业务缓存泄露。
-- 令牌泄露、受害者操作和用户设备被攻陷。
-
-TLS 1.3 的 0-RTT 需要额外防重放：
-
-- 仅允许幂等或业务上可接受重放的早期请求。
-- 不使用 0-RTT 执行转账、下单、权限变更或删除操作。
-- 应用可结合 `425 Too Early`、幂等键和请求去重。
-
-证书和信任链需要防：
-
-- CA 或私钥被错误颁发和滥用。
-- 培训或测试环境证书被生产客户端意外信任。
-- 中间代理 (Proxy)的自签名证书被管理员证书导入绕过。
-- HSTS、证书固定和证书透明度 (Certificate Transparency)策略配置错误。
-- OCSP 或证书吊销机制不可用时的降级处理。
-
-#### 8.15.9 浏览器现代安全隔离头
-
-除 CORS 和 CSP 外，还应了解：
-
-| 头部或机制 | 防护目标 |
-| --- | --- |
-| `COOP` | 隔离跨源窗口，降低跨文档引用和部分数据泄露 |
-| `COEP` | 要求跨源资源具备适当读取权限 |
-| `CORP` | 限制资源被哪些跨源上下文读取或嵌入 |
-| `Permissions-Policy` | 限制相机、麦克风、地理位置等能力 |
-| `Trusted Types` | 限制危险 DOM sink 的字符串注入 |
-| `Sec-Fetch-*` | 辅助站点识别导航、跨站和资源请求模式 |
-| `Origin-Agent-Cluster` | 请求隔离的 Origin 隔离行为 |
-| Private Network Access | 降低公网页面访问本地或私有网络的风险 |
-
-这些机制不能替代 CORS 和后端授权；浏览器策略只能限制浏览器内部行为，不能阻止直接发起的命令行、脚本或后端请求。
-
-浏览器安全还需防：
-
-- postMessage 缺少严格 `event.origin` 和数据结构校验。
-- iframe sandbox 缺少必要限制或开放多余能力。
-- 点击劫持 (Clickjacking)和拖拽劫持。
-- DOM-based XSS 和模板注入。
-- 混合内容 (Mixed Content)和自动下载。
-- Service Worker 缓存投毒 (Cache Poisoning)或作用域劫持。
-- 浏览器插件、扩展和测试证书造成的额外信任边界。
-
-#### 8.15.10 日志、脱敏 (Data Masking)与可观测性安全
-
-HTTP 可观测性应避免将凭据、正文和个人信息写入日志：
-
-- 不记录完整 `Authorization`、`Cookie`、`Set-Cookie` 和 API Key。
-- 对 Query 参数按字段脱敏 (Data Masking)，不应只删除一部分密钥。
-- 不记录完整请求体或上传文件内容。
-- 日志中使用随机或可关联的 `X-Request-ID`。
-- 限制日志保存周期并控制访问权限。
-- 对代理头 (Proxy Header)伪造和用户提供的请求标识做规范化。
-- 防止换行、控制字符和二进制数据破坏日志格式。
-
-审计日志应能回答：
-
-```text
-谁在何时访问了哪个租户和资源
-  -> 使用了何种方法与状态码 (Status Code)
-  -> 来源 IP 和受信代理链 (Proxy Chain)是什么
-  -> 是否经过重定向、缓存或代理 (Proxy)
-  -> 关联请求是否成功、失败或被限流 (Rate Limiting)
-```
-
-#### 8.15.11 HTTP DoS 与资源耗尽 (Resource Exhaustion)
-
-HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
-
-- 大请求体和大响应体。
-- 高并发慢速请求与慢速响应。
-- 缺少超时的长轮询 (Long Polling)和 SSE。
-- 无限重定向和循环重定向。
-- 大量分片、复杂 Multipart 和嵌套压缩。
-- 高并发 WebSocket、代理隧道 (Proxy Tunnel)或流式连接。
-- HPACK/QPACK 头部压缩膨胀。
-- 未限制的 Range、分页和批量接口。
-- 过量 HTTP/2 流取消、RESET 或 Rapid Reset 模式。
-- 用户可控正则、内容协商 (Content Negotiation)和业务查询。
-- 空闲连接池 (Connection Pool)耗尽、内核端口耗尽和线程池耗尽。
-
-防御措施：
-
-- 限制头部、URL、请求体、响应体和压缩后与解压后大小。
-- 区分连接超时、空闲超时、读取超时、响应超时和总超时。
-- 限流 (Rate Limiting)应覆盖 IP、用户、租户、API 和业务操作。
-- 对 WebSocket、SSE、CONNECT 和慢流设置独立并发和带宽限制。
-- 对 HTTP/2 和 HTTP/3 限制流并发、流取消率、头部膨胀和每连接请求数。
-- 使用熔断 (Circuit Breaking)、隔离和快速失败，不让慢下游拖垮线程池。
-- CDN 和网关应尽量在入口吸收异常流量。
-
----
-
-#### 8.15.12 网络与浏览器隐私泄露 (Network and Browser Privacy Exposure)
-
-HTTPS 加密 HTTP 内容，但不等于匿名通信，也不会自动隐藏所有网络元数据。不同观察者能看到的信息不同：
-
-| 观察者 | 可能看到的信息 |
-| --- | --- |
-| 本地网络或链路观察者 | 未加密 DNS 查询、目标 IP、连接时间和流量大小；未成功协商 ECH 时还可能看到 SNI。经 VPN 隧道传输时，通常只能看到 VPN 入口，而非隧道内目标 IP |
-| 递归 DNS 服务 | 其收到的域名查询、时间及查询来源地址；DoH/DoT 不会对该解析服务隐藏查询内容 |
-| 网站、CDN 或反向代理 | 连接来源 IP、解密后的 HTTP 头部和 Cookie、Referer，以及可用于关联请求的标识 |
-| WebRTC 应用、对端或 STUN/TURN 服务 | 取决于 ICE 候选类型和连接策略，可能获得本地地址、NAT 映射后的公网地址或中继地址 |
-
-#### DNS 查询泄露 (DNS Leak)
-
-DNS 泄露通常指查询意外发送到预期信任边界之外的解析服务，例如 VPN 已连接，但浏览器或操作系统仍通过本地网络向其他 DNS 服务查询。它不只是“DNS 使用明文”的同义词。
-
-- 普通 DNS 通常通过 UDP 或 TCP 53 端口传输；未加密时，链路上的观察者可能读取或篡改查询。
-- DNS over TLS (DoT) 和 DNS over HTTPS (DoH) 加密客户端到所选解析服务之间的传输，可减少沿途观察和篡改；但所选解析服务仍能看到查询，且目标 IP、连接时间等信息不因此消失。
-- DNSSEC 用于验证 DNS 数据来源和完整性，不提供查询内容的机密性。
-- 分流 VPN、IPv6、浏览器自带 DoH、操作系统解析配置和企业策略可能让 DNS 请求走不同路径；需要将它们作为一个整体检查。
-
-缓解措施：
-
-- 明确选择并信任递归 DNS 服务，了解其日志和隐私政策。
-- 让操作系统、浏览器、VPN 和 IPv4/IPv6 的 DNS 配置符合预期；确认 VPN 是否接管 DNS，以及浏览器是否使用独立 DoH 服务。
-- 在受管网络中通过出站策略限制非预期 DNS 路径，并兼顾 DoH、DoT 等加密 DNS 服务及业务兼容性。
-- 不要把 DNSSEC 误当作 DNS 隐私保护，也不要把 DoH/DoT 误当作对解析服务匿名。
-
-#### SNI 暴露与加密客户端问候 (SNI Exposure and Encrypted ClientHello, ECH)
-
-服务器名称指示 (SNI, Server Name Indication) 通常位于 TLS ClientHello 中。即使使用 TLS 1.3，在成功协商 ECH 之前，普通 ClientHello 中的 SNI 仍可能被链路观察者读取；TLS 加密 HTTP 内容并不自动隐藏它。SNI 暴露的是主机名，不是 URL 路径、查询参数或 HTTP 正文。
-
-加密客户端问候 (ECH, Encrypted ClientHello) 可在客户端与服务端支持并成功协商时，加密包含真实 SNI 的内部 ClientHello。ECH 配置通常通过 DNS HTTPS/SVCB 记录等机制发布。它不能单独隐藏 DNS 查询、目标 IP、连接时间或流量大小；外层 ClientHello 仍可能显示公开名称等信息。若 ECH 配置缺失、客户端/服务端不支持或协商未成功，真实 SNI 仍可能暴露。
-
-- 使用 HTTPS 只能保护应用数据，不代表 SNI 已隐藏。
-- ECH 需要客户端、服务端/CDN 和 ECH 配置发布链路共同支持；应验证实际协商结果，而非只看客户端是否声称支持。
-- 加密 DNS 可减少链路观察者看到域名查询，但解析服务仍知道查询内容；ECH 也不会隐藏连接目标 IP。
-- 企业代理、审计和域名路由可能依赖 SNI；部署 ECH 时应同时评估兼容性、路由和可观测性。
-
-#### WebRTC ICE 候选地址泄露 (WebRTC ICE Candidate Address Exposure)
-
-WebRTC 使用交互式连通性建立 (ICE, Interactive Connectivity Establishment) 收集并测试候选网络路径。候选地址可能被页面脚本读取，并通过信令 (Signaling)发送给通信对端：
-
-| ICE 候选类型 | 含义 | 隐私边界 |
-| --- | --- | --- |
-| 主机候选 (Host Candidate) | 本机网络接口上的地址 | 现代浏览器可能用 mDNS 名称替代本地 IP，减少其向远端暴露；具体行为依浏览器与策略而异 |
-| 服务器反射候选 (Server-Reflexive Candidate, `srflx`) | STUN 服务器观察到的 NAT 映射地址 | 可能暴露用户的公网出口 IP 和端口 |
-| 中继候选 (Relay Candidate) | TURN 中继分配的地址 | 对端通常看到中继地址；TURN 服务仍能观察到与其建立连接的客户端网络地址 |
-
-WebRTC 使用 ICE/STUN 的 UDP 流量不一定经过普通 HTTP 代理，也不一定自动遵循 VPN 的预期路由；分流、IPv6 或隧道策略不一致时，可能暴露原始网络地址。现代浏览器的 mDNS 候选隐藏不能遮蔽公网 `srflx` 候选，也不应被当作完整匿名保护。摄像头/麦克风权限提示也不是 WebRTC 地址暴露的通用防线。
-
-缓解措施：
-
-- 对不可信站点和第三方脚本限制访问，并审查浏览器 WebRTC 隐私策略。
-- 若要求对通信对端隐藏直连地址，在应用支持时采用仅中继 (relay-only) 的 TURN 策略；这会增加延迟和中继成本，且 TURN 服务仍属于信任边界。
-- 验证 VPN 是否覆盖 WebRTC 所需的 UDP、IPv4 和 IPv6 流量；仅配置浏览器 HTTP/SOCKS 代理并不保证覆盖 ICE。
-- 不需要 WebRTC 时，可按组织策略限制或禁用相关能力；不要将其作为所有用户的默认建议。
-
-#### 其他 HTTP 与浏览器元数据暴露
-
-- Referer 头部 (Referer Header) 可能包含来源页面信息。现代浏览器通常采用 `strict-origin-when-cross-origin`，但同源请求仍可能包含完整 URL；策略和浏览器行为需实际确认。
-- 不要把口令、访问令牌或其他敏感值放进 URL 查询参数；URL 可能进入浏览器历史、访问日志、分析系统和 Referer。
-- 网站在 TLS 终止后能读取 HTTP 头部、Cookie 和请求内容；用户代理 (User Agent)、Accept-Language、Client Hints 等信息也可能参与用户关联或浏览器指纹 (Browser Fingerprinting)。
-- TLS/HTTP 流量的目标 IP、连接时序和数据大小等流量元数据 (Traffic Metadata)可能被用于流量分析 (Traffic Analysis)，但链路观察者通常无法据此直接读取 HTTPS 正文。
-- 对外部跳转和敏感页面设置合适的 Referrer-Policy；日志和分析系统应最小化收集并脱敏标识符。
-
----
-
-### 8.16 HTTP 核心主题核查清单
-
-核对以下协议语义、实现边界与安全控制：
+核对以下 HTTP 协议语义与实现边界：
 
 - URI、Host、Origin、Referer 和 CORS 的区别。
 - 方法安全性、幂等性 (Idempotency)和可缓存性。
@@ -1714,53 +1723,14 @@ WebRTC 使用 ICE/STUN 的 UDP 流量不一定经过普通 HTTP 代理，也不�
 - 正向代理 (Forward Proxy)、反向代理 (Reverse Proxy)、CONNECT 和隧道。
 - OPTIONS、TRACE、CONNECT 和 Upgrade 的安全边界。
 - 重定向、重试、幂等键和乐观锁。
-- CSP、HSTS、CORS、SameSite 和 CSRF 防护。
 - 302、307、308 的方法保持差异。
 - 401、403、404 的语义差异。
 - 502、503、504 的排查差异。
 - 499 在 Nginx 环境中的客户端断开含义。
 - 0-RTT、1-RTT、HEAD、OPTIONS 和 103 Early Hints。
 - CDN 回源 (Origin Fetch)、边缘缓存和源站一致性。
-- 日志脱敏 (Data Masking)、凭据泄露、代理头 (Proxy Header)伪造和缓存投毒 (Cache Poisoning)。
-- DNS 泄露、SNI/ECH 可见性、WebRTC ICE 候选地址，以及 Referer 和流量元数据的隐私边界。
 
-### 8.17 权威规范与进一步阅读
-
-以下资料来自 IETF、WHATWG 和 MDN，可用于核对协议细节：
-
-| 主题 | 权威来源 |
-| --- | --- |
-| HTTP 核心语义 | [RFC 9110 — HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html) |
-| HTTP/1.1 报文与路由 | [RFC 9112 — HTTP/1.1](https://www.rfc-editor.org/rfc/rfc9112.html) |
-| HTTP 缓存 | [RFC 9111 — HTTP Caching](https://www.rfc-editor.org/rfc/rfc9111.html) |
-| HTTP/2 | [RFC 9113 — HTTP/2](https://www.rfc-editor.org/rfc/rfc9113.html) |
-| HTTP/3 与 QUIC | [RFC 9114 — HTTP/3](https://www.rfc-editor.org/rfc/rfc9114.html) |
-| TLS 1.0 | [RFC 2246 — TLS 1.0](https://www.rfc-editor.org/rfc/rfc2246.html) |
-| TLS 1.1 | [RFC 4346 — TLS 1.1](https://www.rfc-editor.org/rfc/rfc4346.html) |
-| TLS 1.2 | [RFC 5246 — TLS 1.2](https://www.rfc-editor.org/rfc/rfc5246.html) |
-| TLS 1.3 | [RFC 8446 — TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446.html) |
-| 废弃 TLS 1.0/1.1 | [RFC 8996 — Deprecating TLS 1.0 and TLS 1.1](https://www.rfc-editor.org/rfc/rfc8996.html) |
-| TLS SNI 扩展 | [RFC 6066 — TLS Extensions](https://www.rfc-editor.org/rfc/rfc6066.html) |
-| 加密客户端问候 (ECH) | [RFC 9849 — TLS Encrypted Client Hello](https://www.rfc-editor.org/rfc/rfc9849.html) |
-| DNS over TLS | [RFC 7858 — Specification for DNS over TLS](https://www.rfc-editor.org/rfc/rfc7858.html) |
-| DNS over HTTPS | [RFC 8484 — DNS Queries over HTTPS](https://www.rfc-editor.org/rfc/rfc8484.html) |
-| WebRTC IP 地址处理 | [RFC 8828 — WebRTC IP Address Handling Requirements](https://www.rfc-editor.org/rfc/rfc8828.html) |
-| WebRTC ICE | [RFC 8445 — Interactive Connectivity Establishment](https://www.rfc-editor.org/rfc/rfc8445.html) |
-| STUN | [RFC 8489 — Session Traversal Utilities for NAT](https://www.rfc-editor.org/rfc/rfc8489.html) |
-| TURN | [RFC 8656 — Traversal Using Relays around NAT](https://www.rfc-editor.org/rfc/rfc8656.html) |
-| WebSocket 握手与帧 | [RFC 6455 — The WebSocket Protocol](https://www.rfc-editor.org/rfc/rfc6455.html) |
-| WebSocket 安全模型 | [RFC 6455 Section 10 — Security Considerations](https://www.rfc-editor.org/rfc/rfc6455.html#section-10) |
-| SSE 浏览器模型 | [WHATWG HTML Standard — Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) |
-| 浏览器 TLS 使用 | [MDN — Transport Layer Security](https://developer.mozilla.org/docs/Web/Security/Transport_Layer_Security) |
-| 浏览器混合内容 (Mixed Content)和 HTTPS | [MDN — Mixed content](https://developer.mozilla.org/docs/Web/Security/Mixed_content) |
-| 请求走私 (HTTP Request Smuggling / Desync)与代理 (Proxy)解析差异 | [OWASP — HTTP Request Smuggling](https://owasp.org/www-community/attacks/HTTP_Request_Smuggling) |
-| SSRF 防御 | [OWASP — Server-Side Request Forgery Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) |
-| 缓存投毒 (Cache Poisoning) | [OWASP — Cache Poisoning](https://owasp.org/www-community/attacks/Cache_Poisoning) |
-| Cookie 安全 | [OWASP — Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) |
-| TLS 安全配置 | [OWASP — Transport Layer Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html) |
-| Web 参数污染与缓存 | [OWASP — HTTP Parameter Pollution](https://owasp.org/www-community/attacks/HTTP_Parameter_Pollution) |
-| 状态码 (Status Code)索引 | [IANA — HTTP Status Code Registry](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml) |
-| HTTP 头部索引 | [IANA — HTTP Field Name Registry](https://www.iana.org/assignments/http-fields/http-fields.xhtml) |
+---
 
 ## 九、架构与常见故障分析
 
@@ -1862,41 +1832,55 @@ flowchart TD
 
 ## 十一、动手实验：基础篇
 
+> 实验建议：优先使用第 13 章的本地服务验证确定性行为。公共测试站点的响应头、协议支持和缓存状态可能随时间、地区或 CDN 节点变化；只发送虚构数据，不要把真实凭据放入命令或示例。Windows PowerShell 中请使用 `curl.exe`（避免 `curl` 命令别名），将 `/dev/null` 替换为 `NUL`；若请求头参数中包含双引号，需按 PowerShell 原生命令参数规则转义，例如 `If-None-Match: \"lab-v1\"`。
+
 ### 11.1 DNS、TCP 与 TLS 耗时
 
 ```bash
-curl -v -o /dev/null -s \
-  -w "DNS:%{time_namelookup}s TCP:%{time_connect}s \
-TLS:%{time_appconnect}s TTFB:%{time_starttransfer}s\n" \
+curl -sS -o /dev/null \
+  -w "DNS-total:%{time_namelookup}s TCP-total:%{time_connect}s TLS-total:%{time_appconnect}s TTFB-total:%{time_starttransfer}s\n" \
   https://www.cloudflare.com
 ```
 
-- `time_namelookup`：DNS 阶段。
-- `time_connect`：TCP 建连完成。
-- `time_appconnect`：TLS 建连完成。
-- `time_starttransfer`：首字节到达时间。
+- 这些值都是从请求开始累计的时间，不是彼此独立的阶段耗时。
+- `time_namelookup`：DNS 查询完成时间；`time_connect`：TCP 连接完成时间；`time_appconnect`：TLS 握手完成时间。
+- 可用 `time_connect - time_namelookup` 粗略估算 TCP 建连耗时，用 `time_appconnect - time_connect` 粗略估算 TLS 握手耗时。
+- `time_starttransfer` 是收到首字节的总耗时（TTFB），包含此前的 DNS、连接及 TLS 阶段；复用连接、代理和重定向会影响这些值。
 
 ### 11.2 对比 HTTP/1.1 与 HTTP/2
 
 ```bash
-curl -I --http1.1 https://www.google.com
-curl -I --http2 https://www.google.com
+curl -sS -o /dev/null -w "HTTP/%{http_version}\n" --http1.1 https://www.google.com
+curl -sS -o /dev/null -w "HTTP/%{http_version}\n" --http2 https://www.google.com
+curl -sS -o /dev/null -w "HTTP/%{http_version}\n" --http3-only https://www.cloudflare.com
 ```
 
-在 Chrome DevTools 中勾选 `Protocol` 和 `Connection ID`，观察多个资源是否复用相同连接。
+`--http2` 和 `--http3-only` 需要 curl 构建时分别启用 HTTP/2、HTTP/3，且服务器必须支持协商。HTTP/3 不可用时该命令会失败，而不是回退到其他版本。也可在 Chrome DevTools 的 Network 面板查看 `Protocol` 列。
 
-### 11.3 Cookie 下发与回传
+### 11.3 TLS 版本协商
+
+```bash
+curl -sS -o /dev/null -w "TLS=%{ssl_version} HTTP=%{http_version}\n" \
+  --tlsv1.2 --tls-max 1.2 https://www.cloudflare.com
+
+curl -sS -o /dev/null -w "TLS=%{ssl_version} HTTP=%{http_version}\n" \
+  --tlsv1.3 --tls-max 1.3 https://www.cloudflare.com
+```
+
+先用 `curl -V` 确认 TLS 后端和协议支持。`--tlsv1.2` / `--tlsv1.3` 单独使用表示最低版本；配合 `--tls-max` 才将协商范围限制到指定版本。`%{ssl_version}` 需要较新的 curl；不支持该变量时可用 `-v` 查看 TLS 握手信息。测试站点可能调整其 TLS 配置。
+
+### 11.4 Cookie 下发与回传
 
 ```bash
 curl -i -L -c cookies.txt \
-  "https://httpbin.org/cookies/set?session_token=abc987"
+  "https://httpbin.org/cookies/set?session_token=demo-only"
 
-curl -s -b cookies.txt "https://httpbin.org/cookies"
+curl -sS -b cookies.txt "https://httpbin.org/cookies"
 ```
 
-应观察到 `Set-Cookie` 响应头 (Response Header)以及后续请求自动携带 Cookie。
+观察 `Set-Cookie` 响应头 (Response Header)以及后续请求携带的 Cookie。Cookie 文件会保存在当前目录；实验后删除它，且不要用真实会话令牌替换示例值。
 
-### 11.4 CORS 预检
+### 11.5 CORS 预检
 
 在任意网页的 Chrome Console 中执行：
 
@@ -1911,7 +1895,7 @@ fetch("https://httpbin.org/post", {
 });
 ```
 
-Network 面板应先看到 OPTIONS 预检，再看到真实 POST。
+由于 `application/json` 和自定义 `X-Auth` 请求头不属于简单请求，浏览器通常会先发送 OPTIONS 预检；只有预检通过后才发送 POST。Network 面板中若预检缓存未命中，应能观察到这两个请求。跨域策略由目标服务器决定，预检失败时浏览器会阻止实际 POST。
 
 ---
 
@@ -1919,13 +1903,16 @@ Network 面板应先看到 OPTIONS 预检，再看到真实 POST。
 
 ### 12.1 强缓存 (Strong Cache)与协商缓存 (Negotiation / Revalidation Cache)
 
+使用第 13 章的本地服务，先启动服务，再执行：
+
 ```bash
-curl -I -H 'If-None-Match: "3147526947"' https://www.example.com
+curl -i http://127.0.0.1:8080/cache
+curl -i -H 'If-None-Match: "lab-v1"' http://127.0.0.1:8080/cache
 ```
 
-- 强缓存 (Strong Cache)命中 (Cache Hit)通常显示 `200 (from memory/disk cache)`。
-- 协商缓存 (Negotiation / Revalidation Cache)未变化时应返回 `304 Not Modified`。
-- 协商缓存 (Negotiation / Revalidation Cache)通常携带 `If-None-Match` 或 `If-Modified-Since`。
+第一次请求应返回带 `ETag` 的 `200`；第二次发送匹配的 `If-None-Match`，应返回 `304 Not Modified`。本实验的 ETag 是固定值，仅用于本地演示。
+
+`curl` 不会像浏览器那样维护并展示内存/磁盘缓存。强缓存可在浏览器 DevTools 的 Network 面板观察；确认没有勾选 `Disable cache`，并检查响应的 `Cache-Control` 与资源是否来自本地缓存。
 
 ### 12.2 CDN 命中
 
@@ -1935,9 +1922,11 @@ curl -I https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js
 
 重点观测：
 
-- `cf-cache-status: HIT`
-- `age`
-- `cf-ray`
+- `cf-cache-status`：可能为 `HIT`、`MISS`、`DYNAMIC` 等，具体值取决于资源和边缘节点。
+- `age`：存在时表示缓存对象的大致驻留时间。
+- `cf-ray`：用于识别 Cloudflare 请求/边缘节点，不代表缓存命中。
+
+公共 CDN 的命中状态不是固定预期；不要仅凭一次响应判断整个 CDN 配置。
 
 ### 12.3 断点续传
 
@@ -1945,10 +1934,10 @@ curl -I https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js
 curl -i -H "Range: bytes=0-99" https://www.example.com
 ```
 
-预期状态码 (Status Code)为 `206 Partial Content`，并包含：
+支持 Range 的服务器通常返回 `206 Partial Content`，并包含 `Content-Range`。总长度由实际资源决定；若服务器忽略 Range，也可能返回完整的 `200 OK`：
 
 ```text
-Content-Range: bytes 0-99/1256
+Content-Range: bytes 0-99/<实际资源长度>
 Content-Length: 100
 ```
 
@@ -1966,6 +1955,8 @@ data: {"type":"edit"}
 
 ```
 
+该公共流会持续推送，使用 `Ctrl+C` 停止。也可运行第 13 章的本地 `/sse` 端点观察有限条事件。
+
 ---
 
 ## 十三、本地 Python HTTP 实验环境
@@ -1980,10 +1971,34 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 class LabHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/login":
+            body = b"Login success! Cookie set."
             self.send_response(200)
-            self.send_header("Set-Cookie", "sid=lab_9527; HttpOnly; SameSite=Lax")
+            self.send_header("Set-Cookie", "sid=lab_9527; HttpOnly; SameSite=Lax; Path=/")
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(b"Login success! Cookie set.")
+            self.wfile.write(body)
+        elif self.path == "/cookies":
+            body = self.headers.get("Cookie", "(no Cookie header)").encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path == "/cache":
+            etag = '"lab-v1"'
+            not_modified = self.headers.get("If-None-Match") in (etag, "*")
+            body = b"Local cache validation example."
+            self.send_response(304 if not_modified else 200)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "no-cache")
+            if not_modified:
+                self.end_headers()
+            else:
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
         elif self.path == "/502":
             self.send_response(502)
             self.end_headers()
@@ -1996,20 +2011,31 @@ class LabHandler(BaseHTTPRequestHandler):
         elif self.path == "/sse":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-Accel-Buffering", "no")
             self.end_headers()
             for i in range(1, 5):
                 self.wfile.write(f"data: chunk #{i}\n\n".encode())
                 self.wfile.flush()
                 time.sleep(1)
+        else:
+            body = b"Not Found"
+            self.send_response(404)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
 
 ThreadingHTTPServer(("127.0.0.1", 8080), LabHandler).serve_forever()
 ```
 
-运行：
+运行（Windows 可使用 Python Launcher）：
 
 ```bash
 python3 http_lab.py
+# Windows PowerShell:
+py http_lab.py
 ```
 
 ### 13.1 本地验证命令
@@ -2017,12 +2043,13 @@ python3 http_lab.py
 | 实验 | 命令 |
 | --- | --- |
 | Cookie 下发 | `curl -i -c c.txt http://127.0.0.1:8080/login` |
-| Cookie 回传 | `curl -i -b c.txt http://127.0.0.1:8080/login` |
+| Cookie 回传 | `curl -i -b c.txt http://127.0.0.1:8080/cookies` |
+| 协商缓存 | `curl -i -H 'If-None-Match: "lab-v1"' http://127.0.0.1:8080/cache` |
 | 模拟 502 | `curl -i -w '耗时:%{time_total}s\n' http://127.0.0.1:8080/502` |
 | 模拟 504 | `curl -i -w '耗时:%{time_total}s\n' http://127.0.0.1:8080/504` |
 | SSE 流 | `curl -i -N http://127.0.0.1:8080/sse` |
 
-该实验中的 502 和 504 是直接由 Python 服务端生成，并未真实经过网关和上游；生产排障时应结合网关日志和上游日志分析。
+`sid` 是仅供本地实验的固定值；由于服务使用明文 HTTP，示例没有设置 `Secure`，不可照搬到生产环境。该实验中的 502 和 504 是直接由 Python 服务端生成，并未真实经过网关和上游；生产排障时应结合网关日志和上游日志分析。
 
 ---
 
@@ -2039,6 +2066,8 @@ curl -H "Connection: close" http://127.0.0.1:8080/login
 ```
 
 ### 14.2 常见 TCP 包序列
+
+下表仅为一种常见观察结果，不保证每个平台或每次抓包都出现相同数量、顺序或分段；TCP 可合并或拆分数据，ACK 也可能与其他报文一起发送。
 
 | 包序号 | 标志位 | 含义 |
 | --- | --- | --- |
@@ -2062,12 +2091,51 @@ tcp.analysis.fast_retransmission
 tcp.analysis.zero_window
 ```
 
-抓包时应结合 TCP 序列号、ACK、重传标记、窗口状态和 HTTP 解码器综合判断。
+本实验使用明文 HTTP，Wireshark 可以解码请求路径；HTTPS 的 HTTP 内容受 TLS 加密，不能直接用 `http.request.uri` 过滤器查看，除非配置了 TLS 解密。抓包时应结合 TCP 序列号、ACK、重传标记、窗口状态和 HTTP 解码器综合判断。
 
 ---
 
+## 附录 A：权威规范与进一步阅读
 
-## 附录：核心技术词汇中英对照
+以下资料来自 IETF、WHATWG 和 MDN，可用于核对协议细节：
+
+| 主题 | 权威来源 |
+| --- | --- |
+| HTTP 核心语义 | [RFC 9110 — HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html) |
+| HTTP/1.1 报文与路由 | [RFC 9112 — HTTP/1.1](https://www.rfc-editor.org/rfc/rfc9112.html) |
+| HTTP 缓存 | [RFC 9111 — HTTP Caching](https://www.rfc-editor.org/rfc/rfc9111.html) |
+| HTTP/2 | [RFC 9113 — HTTP/2](https://www.rfc-editor.org/rfc/rfc9113.html) |
+| HTTP/3 与 QUIC | [RFC 9114 — HTTP/3](https://www.rfc-editor.org/rfc/rfc9114.html) |
+| TLS 1.0 | [RFC 2246 — TLS 1.0](https://www.rfc-editor.org/rfc/rfc2246.html) |
+| TLS 1.1 | [RFC 4346 — TLS 1.1](https://www.rfc-editor.org/rfc/rfc4346.html) |
+| TLS 1.2 | [RFC 5246 — TLS 1.2](https://www.rfc-editor.org/rfc/rfc5246.html) |
+| TLS 1.3 | [RFC 8446 — TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446.html) |
+| 废弃 TLS 1.0/1.1 | [RFC 8996 — Deprecating TLS 1.0 and TLS 1.1](https://www.rfc-editor.org/rfc/rfc8996.html) |
+| TLS SNI 扩展 | [RFC 6066 — TLS Extensions](https://www.rfc-editor.org/rfc/rfc6066.html) |
+| 加密客户端问候 (ECH) | [RFC 9849 — TLS Encrypted Client Hello](https://www.rfc-editor.org/rfc/rfc9849.html) |
+| DNS over TLS | [RFC 7858 — Specification for DNS over TLS](https://www.rfc-editor.org/rfc/rfc7858.html) |
+| DNS over HTTPS | [RFC 8484 — DNS Queries over HTTPS](https://www.rfc-editor.org/rfc/rfc8484.html) |
+| WebRTC IP 地址处理 | [RFC 8828 — WebRTC IP Address Handling Requirements](https://www.rfc-editor.org/rfc/rfc8828.html) |
+| WebRTC ICE | [RFC 8445 — Interactive Connectivity Establishment](https://www.rfc-editor.org/rfc/rfc8445.html) |
+| STUN | [RFC 8489 — Session Traversal Utilities for NAT](https://www.rfc-editor.org/rfc/rfc8489.html) |
+| TURN | [RFC 8656 — Traversal Using Relays around NAT](https://www.rfc-editor.org/rfc/rfc8656.html) |
+| WebSocket 握手与帧 | [RFC 6455 — The WebSocket Protocol](https://www.rfc-editor.org/rfc/rfc6455.html) |
+| WebSocket 安全模型 | [RFC 6455 Section 10 — Security Considerations](https://www.rfc-editor.org/rfc/rfc6455.html#section-10) |
+| SSE 浏览器模型 | [WHATWG HTML Standard — Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) |
+| 浏览器 TLS 使用 | [MDN — Transport Layer Security](https://developer.mozilla.org/docs/Web/Security/Transport_Layer_Security) |
+| 浏览器混合内容 (Mixed Content)和 HTTPS | [MDN — Mixed content](https://developer.mozilla.org/docs/Web/Security/Mixed_content) |
+| 请求走私 (HTTP Request Smuggling / Desync)与代理 (Proxy)解析差异 | [OWASP — HTTP Request Smuggling](https://owasp.org/www-community/attacks/HTTP_Request_Smuggling) |
+| SSRF 防御 | [OWASP — Server-Side Request Forgery Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) |
+| 缓存投毒 (Cache Poisoning) | [OWASP — Cache Poisoning](https://owasp.org/www-community/attacks/Cache_Poisoning) |
+| Cookie 安全 | [OWASP — Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) |
+| TLS 安全配置 | [OWASP — Transport Layer Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html) |
+| Web 参数污染与缓存 | [OWASP — HTTP Parameter Pollution](https://owasp.org/www-community/attacks/HTTP_Parameter_Pollution) |
+| 状态码 (Status Code)索引 | [IANA — HTTP Status Code Registry](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml) |
+| HTTP 头部索引 | [IANA — HTTP Field Name Registry](https://www.iana.org/assignments/http-fields/http-fields.xhtml) |
+
+---
+
+## 附录 B：核心技术词汇中英对照
 
 | 中文 | English |
 | --- | --- |
