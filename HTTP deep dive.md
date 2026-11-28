@@ -19,13 +19,192 @@
 13. [十三、生产环境排查速查](#十三生产环境排查速查)
 14. [十四、HTTP 完整知识补充与速查](#十四http-完整知识补充与速查)
 
+### 核心技术词汇中英对照
+
+| 中文 | English |
+| --- | --- |
+| 域名系统解析 | DNS (Domain Name System) |
+| 传输控制协议 (TCP) | TCP (Transmission Control Protocol) |
+| 用户数据报协议 (UDP) | UDP (User Datagram Protocol) |
+| 快速 UDP 网络连接协议 | QUIC (Quick UDP Internet Connections) |
+| 传输层安全协议 (TLS) | TLS (Transport Layer Security) |
+| 安全套接字层 (SSL) | SSL (Secure Sockets Layer) |
+| 超文本传输协议 (HTTP) | HTTP (Hypertext Transfer Protocol) |
+| 超文本传输安全协议 (HTTPS) | HTTPS (HTTP Secure) |
+| 内容分发网络 (CDN) | CDN (Content Delivery Network) |
+| 反向代理 (Reverse Proxy) | Reverse Proxy |
+| 正向代理 (Forward Proxy) | Forward Proxy |
+| 同源策略 (SOP) | SOP (Same-Origin Policy) |
+| 跨源资源共享 (CORS) | CORS (Cross-Origin Resource Sharing) |
+| 内容安全策略 (CSP) | CSP (Content Security Policy) |
+| 严格传输安全 (HSTS) | HSTS (HTTP Strict Transport Security) |
+| 跨站请求伪造 (CSRF) | CSRF (Cross-Site Request Forgery) |
+| 跨站脚本攻击 (XSS) | XSS (Cross-Site Scripting) |
+| 会话 | Session |
+| 网站请求伪造令牌 | CSRF Token |
+| 会话令牌 | Session ID (SID) |
+| JSON 网络令牌 | JWT (JSON Web Token) |
+| 授权码模式 | Authorization Code Flow |
+| 公开密钥基础设施 (PKI) | PKI (Public Key Infrastructure) |
+| 证书颁发机构 (CA) | CA (Certificate Authority) |
+| 服务器名称指示 (SNI) | SNI (Server Name Indication) |
+| 应用层协议协商 (ALPN) | ALPN (Application-Layer Protocol Negotiation) |
+| 前向保密 (Forward Secrecy) | Forward Secrecy / PFS (Perfect Forward Secrecy) |
+| 源服务器 (Origin Server) | Origin Server |
+| 边缘节点 (Edge Node) | Edge Node |
+| 回源 (Origin Fetch) | Origin Fetch |
+| 缓存命中 (Cache Hit) | Cache Hit |
+| 缓存未命中 (Cache Miss) | Cache Miss |
+| 强缓存 (Strong Cache) | Strong Cache |
+| 协商缓存 (Negotiation / Revalidation Cache) | Conditional Cache / Revalidation |
+| 实体标签 (ETag) | ETag (Entity Tag) |
+| 内容协商 (Content Negotiation) | Content Negotiation |
+| 分块传输编码 (Chunked Transfer Encoding) | Chunked Transfer Encoding |
+| 范围请求 (Range Request) | Range Request |
+| 长轮询 (Long Polling) | Long Polling |
+| 服务器推送事件 (SSE) | SSE (Server-Sent Events) |
+| 全双工通信协议 (WebSocket) | WebSocket |
+| 远程过程调用框架 (gRPC) | gRPC (gRPC Remote Procedure Calls) |
+| 多路复用 (Multiplexing) | Multiplexing |
+| 队头阻塞 (Head-of-Line Blocking) | HOL Blocking (Head-of-Line Blocking) |
+| 服务端请求伪造 (SSRF) | SSRF (Server-Side Request Forgery) |
+| 请求走私 (HTTP Request Smuggling / Desync) | HTTP Request Smuggling / Desync |
+| 缓存投毒 (Cache Poisoning) | Cache Poisoning |
+| 主机头攻击 (Host Header Attack) | Host Header Attack |
+| 会话劫持 (Session Hijacking) | Session Hijacking |
+| 中间人攻击 (MITM) | MITM (Man-in-the-Middle) |
+| 证书透明度 (Certificate Transparency) | CT (Certificate Transparency) |
+| 在线证书状态协议 (OCSP) | OCSP (Online Certificate Status Protocol) |
+| 授权码交换证明密钥 | PKCE (Proof Key for Code Exchange) |
+| 认证头 | Authorization Header |
+| 持久连接 (Keep-Alive) | Keep-Alive |
+| 连接池 (Connection Pool) | Connection Pool |
+| 限流 (Rate Limiting) | Rate Limiting |
+| 熔断 (Circuit Breaking) | Circuit Breaking |
+| 健康检查 (Health Check) | Health Check |
+| 跨域资源策略 | CORP (Cross-Origin Resource Policy) |
+| 跨源打开者策略 | COOP (Cross-Origin-Opener-Policy) |
+| 跨源嵌入策略 | COEP (Cross-Origin-Embedder-Policy) |
+| 权限策略 (Permissions-Policy) | Permissions-Policy |
+| 信任类型 (Trusted Types) | Trusted Types |
+| 网络地址转换 | NAT (Network Address Translation) |
+| 虚拟专用网络 | VPN (Virtual Private Network) |
+| 网际协议 | IP (Internet Protocol) |
+| 媒体访问控制地址 | MAC (Media Access Control Address) |
+| 地址解析协议 | ARP (Address Resolution Protocol) |
+| 最大传输单元 | MTU (Maximum Transmission Unit) |
+| 最大报文段长度 | MSS (Maximum Segment Size) |
+| 边界网关协议 | BGP (Border Gateway Protocol) |
+| 防火墙 | Firewall |
+| 网络应用防火墙 | WAF (Web Application Firewall) |
+| 入侵检测系统 | IDS (Intrusion Detection System) |
+| 入侵防御系统 | IPS (Intrusion Prevention System) |
+| 分布式拒绝服务攻击 | DDoS (Distributed Denial of Service) |
+| 表示状态转移接口 | REST (Representational State Transfer) |
+| 应用程序接口 | API (Application Programming Interface) |
+| 远程过程调用 | RPC (Remote Procedure Call) |
+| 统一资源标识符 | URI (Uniform Resource Identifier) |
+| 统一资源定位符 | URL (Uniform Resource Locator) |
+| 超文本标记语言 | HTML (HyperText Markup Language) |
+| 层叠样式表 | CSS (Cascading Style Sheets) |
+| JavaScript | JS (JavaScript) |
+| 多用途互联网邮件扩展 | MIME (Multipurpose Internet Mail Extensions) |
+| 访问控制列表 | ACL (Access Control List) |
+| 基于角色的访问控制 | RBAC (Role-Based Access Control) |
+| 基于属性的访问控制 | ABAC (Attribute-Based Access Control) |
+| 身份与访问管理 | IAM (Identity and Access Management) |
+| 单点登录 | SSO (Single Sign-On) |
+| 多因素认证 | MFA (Multi-Factor Authentication) |
+| 一次性密码 | OTP (One-Time Password) |
+| 基于时间的一次性密码 | TOTP (Time-based One-Time Password) |
+| 打开式连接身份认证协议 | OIDC (OpenID Connect) |
+| 安全断言标记语言 | SAML (Security Assertion Markup Language) |
+| 硬件安全模块 | HSM (Hardware Security Module) |
+| X.509 证书 | X.509 Certificate |
+| 主题备用名称 | SAN (Subject Alternative Name) |
+| 证书签名请求 | CSR (Certificate Signing Request) |
+| 证书吊销列表 | CRL (Certificate Revocation List) |
+| 鉴别加密附加数据 | AEAD (Authenticated Encryption with Associated Data) |
+| 基于哈希的密钥派生函数 | HKDF (HMAC-based Key Derivation Function) |
+| 伪随机函数 | PRF (Pseudo-Random Function) |
+| 传输安全握手记录 | TLS Record |
+| 完整握手往返 | Full Handshake RTT |
+| 零往返时间数据 | 0-RTT Early Data |
+| 头部压缩算法 | HPACK / QPACK |
+| 认证算法 | Authentication Algorithm |
+| 对称加密 | Symmetric Encryption |
+| 非对称加密 | Asymmetric Encryption |
+| 交互式消息帧 | WebSocket Frame |
+| 二进制帧协议 | Binary Frame Protocol |
+| 流式传输 | Streaming |
+| 取消流 | Stream Cancellation |
+| 内容编码 | Content-Encoding |
+| 请求压缩 | Request Compression |
+| 响应压缩 | Response Compression |
+| 主动健康检查 | Active Health Check |
+| 被动健康检查 | Passive Health Check |
+| 速率限制器 | Rate Limiter |
+| 熔断器 | Circuit Breaker |
+| 可观测性 | Observability |
+| 分布式追踪 | Distributed Tracing |
+| 请求关联标识 | Request ID / Correlation ID |
+| 安全信息与事件管理 | SIEM (Security Information and Event Management) |
+| 网关 | Gateway |
+| API 网关 | API Gateway |
+| 负载均衡器 | Load Balancer |
+| 缓存 | Cache |
+| 数据库 | Database |
+| 消息队列 | Message Queue |
+| 发布订阅系统 | Pub/Sub (Publish-Subscribe) |
+| 微服务 | Microservice |
+| 服务端 | Server |
+| 客户端 | Client |
+| 浏览器 | Browser |
+| 用户代理 | User Agent |
+| 路由器 | Router |
+| 交换机 | Switch |
+| 网段 | Network Segment |
+| 子网掩码 | Subnet Mask |
+| 默认网关 | Default Gateway |
+| 域名解析缓存 | DNS Cache |
+| 本地递归解析器 | Recursive Resolver |
+| 权威域名服务器 | Authoritative DNS Server |
+| 顶级域名服务器 | TLD (Top-Level Domain) Server |
+| 根域名服务器 | Root DNS Server |
+| 域名系统劫持防护 | DNSSEC (DNS Security Extensions) |
+| 超文本传输安全 | HTTPS (Hypertext Transfer Protocol Secure) |
+| 客户端证书认证 | Mutual TLS / mTLS |
+| 证书撤销 | Certificate Revocation |
+| 证书吊销检查 | Certificate Revocation Checking |
+| 完整性校验 | Integrity Verification |
+| 身份认证 | Authentication |
+| 授权 | Authorization |
+| 加密 | Encryption |
+| 解密 | Decryption |
+| 数字签名 | Digital Signature |
+| 哈希函数 | Hash Function |
+| 密码学随机数 | Cryptographically Secure Random Number |
+| 密钥轮换 | Key Rotation |
+| 密钥撤销 | Key Revocation |
+| 密钥管理系统 | KMS (Key Management Service) |
+| 重放攻击 | Replay Attack |
+| 降级攻击 | Downgrade Attack |
+| 密码套件 | Cipher Suite |
+| 握手协议 | Handshake Protocol |
+| 记录协议 | Record Protocol |
+| 会话恢复 | Session Resumption |
+| 服务端推送 | Server Push |
+| 流量控制 | Flow Control |
+| 选择性丢包 | Selective Packet Loss |
+| 传输错误重传 | Retransmission |
+
 ## 全链路概览
 
 ```mermaid
 flowchart LR
     A[浏览器 / curl] --> B[DNS 寻址]
     B --> C[TCP / QUIC 建连]
-    C --> D[TLS 认证与密钥协商]
+    C --> D[TLS 认证与密钥协商 (Key Exchange)]
     D --> E[HTTP 请求]
     E --> F[CDN / 网关]
     F --> G[应用服务]
@@ -39,9 +218,9 @@ flowchart LR
 学习时应同时关注：
 
 - 请求经过了哪些协议层。
-- 状态码和响应头表示什么。
+- 状态码 (Status Code)和响应头 (Response Header)表示什么。
 - 延迟发生在 DNS、连接、TLS、后端或下载阶段。
-- 缓存、代理和应用是否改变了原始请求或响应。
+- 缓存、代理 (Proxy)和应用是否改变了原始请求或响应。
 
 ---
 
@@ -68,7 +247,7 @@ flowchart TD
 - `CNAME` 表示域名别名。
 - `TTL` 控制解析结果的缓存时间。
 - DoH 与 DoT 可以保护 DNS 查询内容，但不会改变最终域名解析流程。
-- CDN 通常结合 Anycast 或 GSLB，根据用户位置返回最近的边缘节点。
+- CDN 通常结合 Anycast 或 GSLB，根据用户位置返回最近的边缘节点 (Edge Node)。
 
 冷启动和热缓存的 DNS 耗时可能差异很大，排查时应先确认是否命中浏览器或递归 DNS 缓存。
 
@@ -120,7 +299,7 @@ UDP 不建立连接，也不保证可靠、有序传输。QUIC 在 UDP 上实现
 | --- | --- | --- |
 | 建连 | TCP 握手后再进行 TLS 握手 | UDP 上组合传输和 TLS 握手 |
 | 可靠性 | 单连接字节流重传 | 按流独立重传 |
-| 队头阻塞 | 一个连接丢包可能阻塞全部数据 | 独立流互不阻塞 |
+| 队头阻塞 (Head-of-Line Blocking) | 一个连接丢包可能阻塞全部数据 | 独立流互不阻塞 |
 | 网络切换 | 通常依赖重新建立连接 | Connection ID 可保持连接上下文 |
 
 ### 1.4 IP、ARP 与 MTU
@@ -144,13 +323,13 @@ HTTPS 的主要目标是防止窃听、篡改和中间人冒充。
 
 | 加密类型 | 常见算法 | 主要用途 |
 | --- | --- | --- |
-| 密钥协商与验签 | ECDHE、ECDSA、RSA | 身份验证和会话密钥协商 |
+| 密钥协商 (Key Exchange)与验签 | ECDHE、ECDSA、RSA | 身份验证和会话密钥协商 (Key Exchange) |
 | 对称加密 | AES-GCM、ChaCha20-Poly1305 | 加密业务数据并校验完整性 |
-| 数字证书 | X.509 | 将域名与公钥绑定并建立可信链 |
+| 数字证书 (Digital Certificate) | X.509 | 将域名与公钥绑定并建立可信链 |
 
-ECDHE 使用临时密钥协商会话密钥，具备前向安全性。
+ECDHE 使用临时密钥协商 (Key Exchange)会话密钥，具备前向安全性 (Forward Secrecy)。
 
-### 2.2 PKI 证书链
+### 2.2 PKI 证书链 (Certificate Chain)
 
 ```mermaid
 flowchart TD
@@ -297,7 +476,7 @@ sequenceDiagram
 密码套件并非只有一个“加密算法”，通常包含：
 
 - 密钥交换算法：ECDHE、DHE 或 PSK。
-- 认证算法：RSA、ECDSA、EdDSA 或预共享密钥。
+- 认证算法：RSA、ECDSA、EdDSA 或预共享密钥 (Pre-Shared Key, PSK)。
 - 对称算法：AES-GCM、ChaCha20-Poly1305。
 - 完整性机制：TLS 1.3 由 AEAD 提供；旧版本使用 MAC 或 AEAD。
 - PRF 或密钥派生算法。
@@ -323,12 +502,12 @@ TLS 1.2 和 TLS 1.3 都可通过会话恢复减少握手成本，但机制不同
 
 | 特性 | TLS 1.2 会话恢复 | TLS 1.3 |
 | --- | --- | --- |
-| 会话票据 | SessionTicket 常见 | 新的 post-handshake ticket |
+| 会话票据 (Session Ticket) | SessionTicket 常见 | 新的 post-handshake ticket |
 | 服务器状态 | 可以是缓存或票据 | PSK 与票据驱动 |
 | 前向安全 | 取决于恢复模式和密钥交换 | (EC)DHE 或 PSK-(EC)DHE |
 | 0-RTT | 不属于标准的 TLS 1.2 0-RTT 机制 | 基于 PSK 的 0-RTT |
 
-前向安全是密钥协商特性，不等于“证书私钥泄露永远不会影响任何流量”。只有历史会话密钥没有被长期密钥保护时，泄露长期私钥才不会恢复历史会话。
+前向安全是密钥协商 (Key Exchange)特性，不等于“证书私钥泄露永远不会影响任何流量”。只有历史会话密钥没有被长期密钥保护时，泄露长期私钥才不会恢复历史会话。
 
 ---
 
@@ -338,7 +517,7 @@ TLS 1.2 和 TLS 1.3 都可通过会话恢复减少握手成本，但机制不同
 
 ```text
 请求行:  METHOD SP Request-Target SP HTTP-Version CRLF
-请求头:  Header-Name ": " Header-Value CRLF
+请求头 (Request Header):  Header-Name ": " Header-Value CRLF
 空行:    CRLF
 请求体:  Optional octets
 ```
@@ -351,28 +530,28 @@ Content-Length: 24\r\n
 {"page":2,"result":[]}
 ```
 
-### 3.2 方法与幂等性
+### 3.2 方法与幂等性 (Idempotency)
 
 | 方法 | 安全读操作 | 幂等 | 常见用途 |
 | --- | --- | --- | --- |
 | GET | 是 | 是 | 查询资源 |
-| HEAD | 是 | 是 | 获取响应头 |
+| HEAD | 是 | 是 | 获取响应头 (Response Header) |
 | PUT | 否 | 是 | 覆盖指定资源 |
 | DELETE | 否 | 是 | 删除指定资源 |
 | POST | 否 | 通常否 | 创建资源或提交动作 |
 
 幂等表示重复执行不会改变目标结果，并不保证网络传输只执行一次。支付和写操作应使用幂等键或服务端去重。
 
-### 3.3 状态码分类
+### 3.3 状态码 (Status Code)分类
 
 - `2xx`：请求成功接收并处理。
 - `3xx`：需要继续重定向或缓存校验。
 - `4xx`：请求侧参数、认证或权限错误。
 - `5xx`：服务端或网关处理失败。
 
-不建议在接口中使用 `200` 包裹所有业务错误，应通过状态码表达请求结果，并保留稳定的业务错误码。
+不建议在接口中使用 `200` 包裹所有业务错误，应通过状态码 (Status Code)表达请求结果，并保留稳定的业务错误码。
 
-### 3.4 内容协商
+### 3.4 内容协商 (Content Negotiation)
 
 ```mermaid
 sequenceDiagram
@@ -385,7 +564,7 @@ sequenceDiagram
     S->>C: Vary: Accept-Encoding
 ```
 
-`Vary` 告诉共享缓存：响应是否可复用取决于哪些请求头。
+`Vary` 告诉共享缓存：响应是否可复用取决于哪些请求头 (Request Header)。
 
 ### 3.5 分块传输与断点续传
 
@@ -423,9 +602,9 @@ Content-Length: 100
 | --- | --- | --- | --- |
 | 底层协议 | TCP | TCP | UDP / QUIC |
 | 编码 | 文本报文 | 二进制分帧 | QUIC 加密帧 |
-| 并发 | 长连接串行或多连接 | 单连接多流 | 独立流多路复用 |
+| 并发 | 长连接串行或多连接 | 单连接多流 | 独立流多路复用 (Multiplexing) |
 | 头部压缩 | 无压缩 | HPACK | QPACK |
-| 队头阻塞 | 应用层和传输层均存在 | TCP 丢包仍阻塞连接 | 流之间相互隔离 |
+| 队头阻塞 (Head-of-Line Blocking) | 应用层和传输层均存在 | TCP 丢包仍阻塞连接 | 流之间相互隔离 |
 
 ---
 
@@ -481,7 +660,7 @@ sequenceDiagram
     participant U as 用户
     participant C as 客户端
     participant A as 授权服务器
-    participant R as 资源服务器
+    participant R as 资源服务器 (Origin Server)
     U->>C: 发起登录
     C->>A: redirect_uri + state + scope
     U->>A: 登录并授权
@@ -497,7 +676,7 @@ PKCE 防授权码被截获后兑换，`state` 防登录状态被伪造或混淆�
 
 ## 五、浏览器安全模型
 
-### 5.1 同源策略
+### 5.1 同源策略 (SOP)
 
 协议、域名和端口都相同时才是同源。任一维度不同都会触发跨域限制。
 
@@ -522,22 +701,22 @@ CORS 主要限制脚本读取响应，不能替代服务端认证、授权、速
 
 - 使用 CSP 限制脚本、样式和外链来源。
 - 使用 HttpOnly Cookie 降低 XSS 对 Cookie 的读取风险。
-- 使用 `SameSite`、Origin 校验和 CSRF Token 防御跨站请求伪造。
-- 使用 `X-Frame-Options` 或 CSP frame-ancestors 防点击劫持。
+- 使用 `SameSite`、Origin 校验和 CSRF Token 防御跨站请求伪造 (CSRF)。
+- 使用 `X-Frame-Options` 或 CSP frame-ancestors 防点击劫持 (Clickjacking)。
 - 使用 HSTS 强制浏览器访问 HTTPS。
 
 ---
 
 ## 六、缓存与 CDN 分发
 
-### 6.1 强缓存
+### 6.1 强缓存 (Strong Cache)
 
 ```mermaid
 flowchart TD
-    A[收到资源请求] --> B{强缓存是否未过期}
+    A[收到资源请求] --> B{强缓存 (Strong Cache)是否未过期}
     B -->|是| C[直接返回本地副本]
     C --> D[通常不发网络请求]
-    B -->|否| E[进入协商缓存校验]
+    B -->|否| E[进入协商缓存 (Negotiation / Revalidation Cache)校验]
 ```
 
 常用字段：
@@ -550,7 +729,7 @@ flowchart TD
 
 `no-cache` 不是禁止缓存，而是使用前需要重新校验。
 
-### 6.2 协商缓存
+### 6.2 协商缓存 (Negotiation / Revalidation Cache)
 
 ```mermaid
 sequenceDiagram
@@ -565,15 +744,15 @@ sequenceDiagram
     end
 ```
 
-### 6.3 CDN 命中与回源
+### 6.3 CDN 命中与回源 (Origin Fetch)
 
 ```mermaid
 flowchart TD
-    A[用户] --> B[就近 CDN 边缘节点]
+    A[用户] --> B[就近 CDN 边缘节点 (Edge Node)]
     B -->|HIT| C[直接返回缓存]
-    B -->|MISS| D[回源请求源站]
+    B -->|MISS| D[回源 (Origin Fetch)请求源站]
     D --> E[源站返回资源]
-    E --> F[边缘节点缓存并返回]
+    E --> F[边缘节点 (Edge Node)缓存并返回]
 ```
 
 部署静态资源时可使用内容 Hash，并为 HTML 设置较短缓存或禁用缓存。
@@ -582,13 +761,13 @@ flowchart TD
 
 ## 七、网关与实时通信
 
-### 7.1 反向代理与 API 网关
+### 7.1 反向代理 (Reverse Proxy)与 API 网关
 
 网关集中处理：
 
 - SSL 卸载。
-- 路由与负载均衡。
-- 认证、限流和熔断。
+- 路由与负载均衡 (Load Balancing)。
+- 认证、限流 (Rate Limiting)和熔断 (Circuit Breaking)。
 - 灰度发布。
 - 全链路 `X-Request-ID`。
 
@@ -597,12 +776,12 @@ flowchart TD
 | 方式 | 方向 | 连接形态 | 主要场景 |
 | --- | --- | --- | --- |
 | 短轮询 | 客户端主动请求 | 短请求或复用连接 | 数据变化频率低 |
-| 长轮询 | 服务端挂起响应 | 一个请求占用一个连接槽 | 通知型接口 |
+| 长轮询 (Long Polling) | 服务端挂起响应 | 一个请求占用一个连接槽 | 通知型接口 |
 | SSE | 服务端到客户端 | HTTP 长连接 | 日志、进度、大模型文本流 |
 | WebSocket | 双向全双工 | Upgrade 后帧通信 | 聊天、协作、实时游戏 |
 | gRPC | 双向或流式 | HTTP/2 + Protobuf | 微服务内部通信 |
 
-#### 7.2.1 长轮询
+#### 7.2.1 长轮询 (Long Polling)
 
 ```mermaid
 sequenceDiagram
@@ -614,7 +793,7 @@ sequenceDiagram
     C->>S: 立即发起下一次 GET
 ```
 
-长轮询减少空轮询，但仍会占用连接和工作线程；超时、重连、重复通知和失序恢复都需要显式设计。
+长轮询 (Long Polling)减少空轮询，但仍会占用连接和工作线程；超时、重连、重复通知和失序恢复都需要显式设计。
 
 #### 7.2.2 SSE
 
@@ -646,8 +825,8 @@ SSE 字段：
 - 浏览器原生 API 为 `EventSource`。
 - 只能服务端向客户端推送文本。
 - HTTP/1.1 下可能占用同域连接槽。
-- HTTP/2 可复用连接，但代理、缓存和超时仍需支持流式响应。
-- 代理必须关闭响应缓冲，并设置足够的读写超时。
+- HTTP/2 可复用连接，但代理 (Proxy)、缓存和超时仍需支持流式响应。
+- 代理 (Proxy)必须关闭响应缓冲，并设置足够的读写超时。
 - 如需二进制、双向通信或低延迟控制帧，应优先使用 WebSocket。
 
 #### 7.2.3 WebSocket
@@ -677,7 +856,7 @@ sequenceDiagram
 
 - 身份认证应在升级握手前完成，或使用一次性握手凭据。
 - CSRF、Origin 检查、访问控制和速率限制仍然必要。
-- 代理和负载均衡需要支持 WebSocket Upgrade 与长连接。
+- 代理 (Proxy)和负载均衡 (Load Balancing)需要支持 WebSocket Upgrade 与长连接。
 - 心跳应区分应用消息、Ping/Pong 和 TCP Keep-Alive。
 - 必须处理断线、重连、乱序、幂等操作和重复消息。
 - TLS 环境下使用 `wss://`；不要把敏感数据放在可记录的 URL 参数中。
@@ -691,7 +870,7 @@ sequenceDiagram
 | 浏览器到服务端实时双向通信 | WebSocket |
 | 二进制消息、低延迟帧或聊天协议 | WebSocket |
 | 内部微服务调用 | gRPC |
-| 通用代理兼容性和最小改动 | SSE 或长轮询 |
+| 通用代理 (Proxy)兼容性和最小改动 | SSE 或长轮询 (Long Polling) |
 
 ---
 
@@ -729,7 +908,7 @@ curl -i -L -c cookies.txt \
 curl -s -b cookies.txt "https://httpbin.org/cookies"
 ```
 
-应观察到 `Set-Cookie` 响应头以及后续请求自动携带 Cookie。
+应观察到 `Set-Cookie` 响应头 (Response Header)以及后续请求自动携带 Cookie。
 
 ### 8.4 CORS 预检
 
@@ -752,15 +931,15 @@ Network 面板应先看到 OPTIONS 预检，再看到真实 POST。
 
 ## 九、动手实验：缓存与流式传输
 
-### 9.1 强缓存与协商缓存
+### 9.1 强缓存 (Strong Cache)与协商缓存 (Negotiation / Revalidation Cache)
 
 ```bash
 curl -I -H 'If-None-Match: "3147526947"' https://www.example.com
 ```
 
-- 强缓存命中通常显示 `200 (from memory/disk cache)`。
-- 协商缓存未变化时应返回 `304 Not Modified`。
-- 协商缓存通常携带 `If-None-Match` 或 `If-Modified-Since`。
+- 强缓存 (Strong Cache)命中 (Cache Hit)通常显示 `200 (from memory/disk cache)`。
+- 协商缓存 (Negotiation / Revalidation Cache)未变化时应返回 `304 Not Modified`。
+- 协商缓存 (Negotiation / Revalidation Cache)通常携带 `If-None-Match` 或 `If-Modified-Since`。
 
 ### 9.2 CDN 命中
 
@@ -780,7 +959,7 @@ curl -I https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js
 curl -i -H "Range: bytes=0-99" https://www.example.com
 ```
 
-预期状态码为 `206 Partial Content`，并包含：
+预期状态码 (Status Code)为 `206 Partial Content`，并包含：
 
 ```text
 Content-Range: bytes 0-99/1256
@@ -924,13 +1103,13 @@ flowchart TD
 大量 TIME_WAIT 通常与主动关闭短连接有关。优先考虑：
 
 1. 网关与上游开启 keepalive。
-2. 使用连接池复用。
+2. 使用连接池 (Connection Pool)复用。
 3. 检查是否存在不必要的短连接。
 4. 容量测试后再谨慎调整内核参数。
 
 ### 12.3 为什么需要 HTTP/3
 
-HTTP/2 消除了应用层队头阻塞，但仍共享一条 TCP 连接。TCP 丢包可能阻塞整条连接中的所有流。
+HTTP/2 消除了应用层队头阻塞 (Head-of-Line Blocking)，但仍共享一条 TCP 连接。TCP 丢包可能阻塞整条连接中的所有流。
 
 HTTP/3 基于 QUIC，提供独立流重传、弱网恢复和连接迁移。因此 HTTP/3 在丢包率高或网络频繁切换时优势更明显。
 
@@ -953,9 +1132,9 @@ HTTP/3 基于 QUIC，提供独立流重传、弱网恢复和连接迁移。因�
 | TTFB | 后端、数据库、外部 RPC 或网关处理慢 |
 | Download | 响应体过大、压缩不足或带宽受限 |
 
-### 13.2 状态码速查
+### 13.2 状态码 (Status Code)速查
 
-| 状态码 | 含义 |
+| 状态码 (Status Code) | 含义 |
 | --- | --- |
 | 301 | 永久重定向，可能被长期缓存 |
 | 302 | 临时重定向 |
@@ -970,24 +1149,24 @@ HTTP/3 基于 QUIC，提供独立流重传、弱网恢复和连接迁移。因�
 ```mermaid
 flowchart TD
     A[浏览器瀑布流] --> B[DNS / TCP / TLS / TTFB / Download]
-    B --> C[网络慢：DNS、握手、重传、代理、CDN]
+    B --> C[网络慢：DNS、握手、重传、代理 (Proxy)、CDN]
     B --> D[TTFB 慢：网关、应用、数据库、RPC]
-    B --> E[Download 慢：响应体、压缩、带宽、代理]
+    B --> E[Download 慢：响应体、压缩、带宽、代理 (Proxy)]
 ```
 
 排障时应关联以下信息：
 
 1. `X-Request-ID`。
 2. 客户端和服务端时间戳。
-3. 协议版本与状态码。
+3. 协议版本与状态码 (Status Code)。
 4. 缓存、灰度版本和最近部署。
 5. 网关、应用、数据库和下游日志。
 
 ### 13.4 高并发优化优先级
 
 1. 缓存静态资源并合理压缩。
-2. 限流、去重和幂等。
-3. 复用连接和连接池。
+2. 限流 (Rate Limiting)、去重和幂等。
+3. 复用连接和连接池 (Connection Pool)。
 4. 异步化慢任务。
 5. 优化数据库、索引和外部 RPC。
 6. 最后再考虑横向扩容。
@@ -996,7 +1175,7 @@ flowchart TD
 
 ## 十四、HTTP 完整知识补充与速查
 
-本章集中补充此前章节未展开的 HTTP 通用语义、报文字段、认证机制、代理行为和安全边界。
+本章集中补充此前章节未展开的 HTTP 通用语义、报文字段、认证机制、代理行为 (Proxy Behavior)和安全边界。
 
 ### 14.1 HTTP 请求目标
 
@@ -1004,11 +1183,11 @@ flowchart TD
 
 | 版本 | 时间形态 | 核心特点 | 局限 |
 | --- | --- | --- | --- |
-| HTTP/0.9 | 1991 前后 | 简单的 ASCII GET 请求与纯文本文档响应 | 无版本号、状态码、请求头和方法扩展 |
-| HTTP/1.0 | 1996 正式化为文档 | 引入方法、报头、状态码和媒体类型 | 短连接为常见模型，多次资源需要多连接 |
-| HTTP/1.1 | 1997 起广泛部署 | 持久连接、Host、分块传输、缓存、Range、管道化语义和内容协商 | 文本头部重复、同域连接受限、传输层队头阻塞 |
-| HTTP/2 | 2015 标准化 | 二进制帧、流多路复用、HPACK 和流量控制 | TCP 丢包仍可能阻塞整条连接 |
-| HTTP/3 | 2022 标准化 | 基于 QUIC / UDP、QPACK、独立流重传和连接迁移 | 部分网络、代理和防火墙对 UDP 或 QUIC 支持不足 |
+| HTTP/0.9 | 1991 前后 | 简单的 ASCII GET 请求与纯文本文档响应 | 无版本号、状态码 (Status Code)、请求头 (Request Header)和方法扩展 |
+| HTTP/1.0 | 1996 正式化为文档 | 引入方法、报头、状态码 (Status Code)和媒体类型 | 短连接为常见模型，多次资源需要多连接 |
+| HTTP/1.1 | 1997 起广泛部署 | 持久连接 (Keep-Alive)、Host、分块传输、缓存、Range、管道化语义和内容协商 (Content Negotiation) | 文本头部重复、同域连接受限、传输层队头阻塞 (Head-of-Line Blocking) |
+| HTTP/2 | 2015 标准化 | 二进制帧、流多路复用 (Multiplexing)、HPACK 和流量控制 | TCP 丢包仍可能阻塞整条连接 |
+| HTTP/3 | 2022 标准化 | 基于 QUIC / UDP、QPACK、独立流重传和连接迁移 | 部分网络、代理 (Proxy)和防火墙对 UDP 或 QUIC 支持不足 |
 
 HTTP/0.9 是早期的简化版本，并不包含现代 HTTP 的完整报文结构。HTTP/1.0 和 HTTP/1.1 仍具有相同核心语义，但协议版本决定报文与连接处理语法。
 
@@ -1016,8 +1195,8 @@ HTTP/0.9 是早期的简化版本，并不包含现代 HTTP 的完整报文结�
 
 | 名称 | 示例 | 使用场景 |
 | --- | --- | --- |
-| origin-form | `/users/42?tab=profile` | 普通源服务器请求 |
-| absolute-form | `http://example.com/users/42` | 正向代理 |
+| origin-form | `/users/42?tab=profile` | 普通源服务器 (Origin Server)请求 |
+| absolute-form | `http://example.com/users/42` | 正向代理 (Forward Proxy) |
 | authority-form | `example.com:443` | CONNECT 建立隧道 |
 | asterisk-form | `OPTIONS *` | 查询服务器整体能力 |
 
@@ -1030,29 +1209,29 @@ https://user@example.com:8443/api/items?x=1#frag
                                                 fragment 不发送到服务器
 ```
 
-URL 和 URI 的相对、绝对形式、字符转义、主机规范化都可能影响路由、缓存键和安全校验。代理和应用应统一解析规则，防止不同组件对同一请求产生歧义。
+URL 和 URI 的相对、绝对形式、字符转义、主机规范化都可能影响路由、缓存键 (Cache Key)和安全校验。代理 (Proxy)和应用应统一解析规则，防止不同组件对同一请求产生歧义。
 
 ### 14.2 完整方法语义
 
 | 方法 | 安全 | 幂等 | 可缓存 | 常见用途 |
 | --- | --- | --- | --- | --- |
 | GET | 是 | 是 | 是 | 获取表示 |
-| HEAD | 是 | 是 | 是 | 获取与 GET 相同的响应头 |
+| HEAD | 是 | 是 | 是 | 获取与 GET 相同的响应头 (Response Header) |
 | POST | 否 | 通常否 | 有条件 | 创建、提交、动作或转换 |
 | PUT | 否 | 是 | 否 | 使用指定 URI 创建或完整替换表示 |
 | PATCH | 否 | 通常是取决于补丁语义 | 否 | 部分修改 |
 | DELETE | 否 | 是 | 否 | 删除目标资源 |
 | OPTIONS | 是 | 是 | 通常否 | 查询支持的方法和服务器能力 |
 | TRACE | 是 | 是 | 否 | 回显请求，常因信息泄露风险禁用 |
-| CONNECT | 否 | 否 | 否 | 建立代理隧道 |
+| CONNECT | 否 | 否 | 否 | 建立代理隧道 (Proxy Tunnel) |
 
 安全不等于无副作用；幂等不等于只执行一次。业务接口应额外使用幂等键、版本字段和冲突检测。
 
-### 14.3 状态码完整分类
+### 14.3 状态码 (Status Code)完整分类
 
 #### 1xx：信息性响应
 
-| 状态码 | 含义 | 说明 |
+| 状态码 (Status Code) | 含义 | 说明 |
 | --- | --- | --- |
 | 100 Continue | 继续发送正文 | 常用于较大的请求体 |
 | 101 Switching Protocols | 协议升级成功 | WebSocket、其他 Upgrade 协议 |
@@ -1073,10 +1252,10 @@ Content-Length: 100000
 HTTP/1.1 100 Continue
 ```
 
-然后客户端才发送请求体；若拒绝，则可直接返回 `413`、`401`、`403`、`417` 或其他适当状态码，不应继续上传。
+然后客户端才发送请求体；若拒绝，则可直接返回 `413`、`401`、`403`、`417` 或其他适当状态码 (Status Code)，不应继续上传。
 
 - `100 Continue` 是临时响应，不是最终响应。
-- 中间代理应支持转发或在目标拒绝时停止上传。
+- 中间代理 (Proxy)应支持转发或在目标拒绝时停止上传。
 - 客户端不应永远等待，可以设置超时后直接发送正文。
 - 文件上传和服务端预认证场景常使用该机制，但现代许多实现会直接发送小请求体。
 
@@ -1087,7 +1266,7 @@ HTTP/1.1 100 Continue
 
 #### 2xx：成功
 
-| 状态码 | 含义 | 说明 |
+| 状态码 (Status Code) | 含义 | 说明 |
 | --- | --- | --- |
 | 200 OK | 请求成功 | 最通用的成功响应 |
 | 201 Created | 已创建资源 | 通常提供 `Location` |
@@ -1097,18 +1276,18 @@ HTTP/1.1 100 Continue
 
 #### 3xx：重定向
 
-| 状态码 | 含义 | 说明 |
+| 状态码 (Status Code) | 含义 | 说明 |
 | --- | --- | --- |
 | 301 Moved Permanently | 永久重定向 | 可被长期缓存 |
 | 302 Found | 临时重定向 | 历史上常改变 POST 方法 |
 | 303 See Other | 获取另一个资源 | 通常将动作后的请求重定向为 GET |
-| 304 Not Modified | 协商缓存命中 | 不包含资源正文 |
+| 304 Not Modified | 协商缓存 (Negotiation / Revalidation Cache)命中 (Cache Hit) | 不包含资源正文 |
 | 307 Temporary Redirect | 临时重定向 | 保持原方法 |
 | 308 Permanent Redirect | 永久重定向 | 保持原方法 |
 
 #### 4xx：客户端侧错误
 
-| 状态码 | 含义 |
+| 状态码 (Status Code) | 含义 |
 | --- | --- |
 | 400 | 请求语法或语义无效 |
 | 401 | 未认证或凭据无效 |
@@ -1116,6 +1295,7 @@ HTTP/1.1 100 Continue
 | 404 | 资源不存在或故意隐藏 |
 | 405 | 方法不允许 |
 | 406 | 无可接受的表示 |
+| 407 | 代理 (Proxy)要求认证 |
 | 408 | 服务端等待请求超时 |
 | 409 | 当前资源状态冲突 |
 | 410 | 资源已永久删除 |
@@ -1124,17 +1304,21 @@ HTTP/1.1 100 Continue
 | 413 | 请求体或 URI 过大 |
 | 414 | URI 过长 |
 | 415 | 不支持的媒体类型 |
+| 416 | Range 不满足资源范围 |
+| 417 | 未满足 `Expect` 要求 |
 | 421 | 请求被路由到无法处理该 Host 的服务 |
 | 422 | 语义错误或不可处理的实体 |
 | 423 | 资源已锁定 |
 | 425 | 请求过早，服务端拒绝可能重放的早期数据 |
 | 426 | 需要协议升级 |
+| 428 | 缺少前置条件 |
 | 429 | 超过速率限制 |
+| 431 | 请求头 (Request Header)字段过大 |
 | 451 | 因法律原因不可用 |
 
 #### 5xx：服务端或网关错误
 
-| 状态码 | 含义 |
+| 状态码 (Status Code) | 含义 |
 | --- | --- |
 | 500 | 未分类的服务端错误 |
 | 501 | 方法或能力未实现 |
@@ -1142,18 +1326,18 @@ HTTP/1.1 100 Continue
 | 503 | 服务暂时不可用或过载 |
 | 504 | 网关等待上游超过超时 |
 | 505 | 不支持的 HTTP 版本 |
-| 506 | 内容协商产生循环 |
+| 506 | 内容协商 (Content Negotiation)产生循环 |
 | 507 | 存储或服务器容量不足 |
 | 508 | 检测到循环 |
 | 511 | 网络访问需要认证 |
 
-### 14.4 通用请求头与响应头
+### 14.4 通用请求头 (Request Header)与响应头 (Response Header)
 
 #### 身份和主机
 
 - `Host`：目标主机名和端口，是 HTTP/1.1 必需头部。
 - `Authorization`：认证凭据，如 `Bearer` 或 `Basic`。
-- `Proxy-Authorization`：向代理提供凭据。
+- `Proxy-Authorization`：向代理 (Proxy)提供凭据。
 - `Origin`：请求来源的协议、主机和端口。
 - `Referer`：来源页面地址，可能受 Referrer-Policy 限制。
 
@@ -1180,26 +1364,29 @@ HTTP/1.1 100 Continue
 - `If-Modified-Since`：时间条件请求。
 - `If-Match`：仅资源版本匹配时修改。
 - `If-Unmodified-Since`：仅资源未修改时执行。
-- `Vary`：影响缓存键的请求头。
+- `Vary`：影响缓存键 (Cache Key)的请求头 (Request Header)。
 
-#### 路由、代理和可观测性
+#### 路由、代理 (Proxy)和可观测性
 
-- `Forwarded`：代理标准化转发信息。
+- `Forwarded`：代理 (Proxy)标准化转发信息。
 - `X-Forwarded-For`：常用但不安全的原始客户端链。
 - `X-Forwarded-Proto`：原始协议。
 - `X-Forwarded-Host`：原始 Host。
 - `X-Request-ID`：关联全链路日志。
-- `Via`：经过的代理。
+- `Via`：经过的代理 (Proxy)。
 - `Server`：服务端实现信息，生产环境可避免过度暴露。
 - `Date`：服务器生成响应的时间。
 
-代理头中的客户端地址应来自受信代理，否则可能被伪造。
+代理头 (Proxy Header)中的客户端地址应来自受信代理 (Proxy)，否则可能被伪造。
 
 #### 连接与升级
 
-- `Connection`：连接级选项，不应被代理盲目转发。
+- `Connection`：连接级选项，不应被代理 (Proxy)盲目转发。
 - `Keep-Alive`：保持连接参数，HTTP/1.1 非核心机制。
 - `Upgrade`：请求切换协议。
+- `TE`：客户端愿意接收的传输编码，代理 (Proxy)必须谨慎处理。
+- `Proxy-Authenticate`：代理 (Proxy)发起认证挑战。
+- `Proxy-Authorization`：客户端向代理 (Proxy)提供认证凭据。
 - `Sec-WebSocket-Key`：WebSocket 握手随机值。
 - `Sec-WebSocket-Accept`：WebSocket 握手响应值。
 
@@ -1243,7 +1430,7 @@ If-Unmodified-Since: Wed, 21 Oct 2015 07:28:00 GMT
 服务端 Vary: Accept-Encoding
 ```
 
-文本和 JSON 可压缩；已压缩图片、视频和音频通常不应再次压缩。代理应保留并正确处理 `Vary`、`Range` 和已压缩响应。
+文本和 JSON 可压缩；已压缩图片、视频和音频通常不应再次压缩。代理 (Proxy)应保留并正确处理 `Vary`、`Range` 和已压缩响应。
 
 常见压缩顺序应由服务器决定：
 
@@ -1268,7 +1455,7 @@ Digest: sha-256=...
 \r\n
 ```
 
-分块报文不能同时设置 `Transfer-Encoding: chunked` 和有效的 `Content-Length`；正常情况下代理应正确保留或重组两种长度语义。
+分块报文不能同时设置 `Transfer-Encoding: chunked` 和有效的 `Content-Length`；正常情况下代理 (Proxy)应正确保留或重组两种长度语义。
 
 ### 14.9 Multipart 与文件上传
 
@@ -1289,33 +1476,33 @@ Content-Type: multipart/form-data; boundary=...
 
 还可以使用分块上传、预签名 URL、对象存储直传或 `Expect: 100-continue`。
 
-### 14.10 HTTP、代理和隧道
+### 14.10 HTTP、代理 (Proxy)和隧道
 
-正向代理代表客户端访问外部资源；反向代理代表服务端提供入口。
+正向代理 (Forward Proxy)代表客户端访问外部资源；反向代理 (Reverse Proxy)代表服务端提供入口。
 
 ```mermaid
 flowchart LR
-    C[客户端] --> P[正向代理]
+    C[客户端] --> P[正向代理 (Forward Proxy)]
     P --> S[(外部服务器)]
 ```
 
 ```mermaid
 flowchart LR
-    C[客户端] --> R[反向代理 / 网关]
+    C[客户端] --> R[反向代理 (Reverse Proxy) / 网关]
     R --> A[应用实例]
     R --> O[(对象存储)]
     R --> D[(数据库)]
 ```
 
-反向代理应分清连接边界：
+反向代理 (Reverse Proxy)应分清连接边界：
 
 | 位置 | 典型职责 |
 | --- | --- |
-| 客户端到代理 | TLS、请求路由、限流、认证 |
-| 代理到上游 | 内网 TLS 或 HTTP、连接池、健康检查 |
-| 代理到缓存 | 缓存键、私有/共享策略、过期校验 |
+| 客户端到代理 (Proxy) | TLS、请求路由、限流 (Rate Limiting)、认证 |
+| 代理到上游 | 内网 TLS 或 HTTP、连接池 (Connection Pool)、健康检查 (Health Check) |
+| 代理到缓存 | 缓存键 (Cache Key)、私有/共享策略、过期校验 |
 
-`CONNECT` 常用于代理建立隧道：
+`CONNECT` 常用于代理 (Proxy)建立隧道：
 
 ```text
 CONNECT example.com:443 HTTP/1.1
@@ -1327,7 +1514,7 @@ Host: example.com:443
 ```mermaid
 sequenceDiagram
     participant C as 客户端
-    participant P as HTTP 代理
+    participant P as HTTP 代理 (Proxy)
     participant T as 目标服务器
     C->>P: CONNECT example.com:443 HTTP/1.1
     C->>P: Host: example.com:443
@@ -1342,23 +1529,23 @@ sequenceDiagram
         P-->>C: 原样转发字节流
         Note over C,T: 隧道内通常运行 TLS、HTTP/2 或其他协议
     else 连接失败
-        P-->>C: 403/502/504 等代理响应
+        P-->>C: 403/502/504 等代理 (Proxy)响应
     end
 ```
 
 #### CONNECT 的规范语义
 
-- CONNECT 是用于代理建立隧道的特殊方法。
+- CONNECT 是用于代理 (Proxy)建立隧道的特殊方法。
 - 请求目标使用 authority-form，例如 `example.com:443`。
-- 成功响应的状态码为 `2xx`；代理成功建立隧道后常返回 `200 Connection Established`。
-- `200` 表示代理到目标的通道已建立，不表示代理已校验目标应用的身份。
-- 隧道建立后，代理不再解析其中的应用协议，通常只转发字节流。
-- 若代理拒绝目标地址、端口或用户权限，应返回非 `2xx` 响应，不应建立隧道。
-- CONNECT 请求通常只允许代理处理；普通源服务器通常不应把它当作普通资源操作。
+- 成功响应的状态码 (Status Code)为 `2xx`；代理 (Proxy)成功建立隧道后常返回 `200 Connection Established`。
+- `200` 表示代理到目标的通道已建立，不表示代理 (Proxy)已校验目标应用的身份。
+- 隧道建立后，代理 (Proxy)不再解析其中的应用协议，通常只转发字节流。
+- 若代理 (Proxy)拒绝目标地址、端口或用户权限，应返回非 `2xx` 响应，不应建立隧道。
+- CONNECT 请求通常只允许代理 (Proxy)处理；普通源服务器 (Origin Server)通常不应把它当作普通资源操作。
 
 #### CONNECT 安全边界
 
-代理应至少限制：
+代理 (Proxy)应至少限制：
 
 - 可访问的目标主机名、IP 和端口范围。
 - 私有地址、回环地址、链路本地地址和云元数据地址。
@@ -1367,14 +1554,14 @@ sequenceDiagram
 - 每用户并发隧道数、带宽和空闲超时。
 - 请求体大小；CONNECT 不应该携带普通请求体。
 
-HTTPS 代理模式中，代理通常看不到隧道内的 HTTP 报文，但可以观察目标地址、流量时长和流量大小。客户端到目标端的 TLS 证书校验仍由客户端完成，代理不能替代目标身份认证。
+HTTPS 代理模式 (Proxy Mode)中，代理 (Proxy)通常看不到隧道内的 HTTP 报文，但可以观察目标地址、流量时长和流量大小。客户端到目标端的 TLS 证书校验仍由客户端完成，代理 (Proxy)不能替代目标身份认证。
 
-| 场景 | `CONNECT` 的作用 | 代理可见内容 |
+| 场景 | `CONNECT` 的作用 | 代理可见内容 (Proxy-Visible Data) |
 | --- | --- | --- |
-| HTTPS 正向代理 | 建立到目标服务器的字节通道 | 目标地址、连接时长、流量特征 |
-| HTTP 正向代理 | 使用 absolute-form 请求，不一定使用 CONNECT | 完整 HTTP 报文 |
-| 反向代理 | 通常不暴露客户端 CONNECT，而直接路由上游 | 看应用协议和请求 |
-| WebSocket / WSS | HTTPS 隧道内升级 WebSocket；代理需同时支持 Upgrade | 明文或加密后取决于代理角色 |
+| HTTPS 正向代理 (Forward Proxy) | 建立到目标服务器的字节通道 | 目标地址、连接时长、流量特征 |
+| HTTP 正向代理 (Forward Proxy) | 使用 absolute-form 请求，不一定使用 CONNECT | 完整 HTTP 报文 |
+| 反向代理 (Reverse Proxy) | 通常不暴露客户端 CONNECT，而直接路由上游 | 看应用协议和请求 |
+| WebSocket / WSS | HTTPS 隧道内升级 WebSocket；代理 (Proxy)需同时支持 Upgrade | 明文或加密后取决于代理角色 (Proxy Role) |
 
 ### 14.11 HTTP/2 与 HTTP/3 核心机制
 
@@ -1382,7 +1569,7 @@ HTTP/2：
 
 - 一条 TCP 连接承载多个流。
 - 二进制帧包括 HEADERS、DATA、PRIORITY、RST_STREAM 和 SETTINGS。
-- HPACK 压缩请求和响应头。
+- HPACK 压缩请求和响应头 (Response Header)。
 - 流量控制和服务端压力控制独立于 TCP。
 - 客户端可取消流；服务端可发送 `RST_STREAM`。
 - 服务端推送已被多数现代浏览器和应用弃用。
@@ -1401,7 +1588,7 @@ HTTP/3：
 - HTTP/2：`h2`
 - HTTP/3：`h3`
 
-应用层协议协商时应以实际协议列为准，而不是仅看浏览器地址栏。
+应用层协议协商 (ALPN)时应以实际协议列为准，而不是仅看浏览器地址栏。
 
 ### 14.12 HTTP 重定向、重试和幂等
 
@@ -1431,14 +1618,14 @@ HTTP/1.1 默认复用连接；关闭连接可用：
 Connection: close
 ```
 
-连接池应处理：
+连接池 (Connection Pool)应处理：
 
 - 连接上限和并发上限。
 - 空闲超时和读写超时。
 - 失败重试和断连。
 - HTTP/1.1 的流水线和响应顺序。
 - HTTP/2 和 HTTP/3 的流并发。
-- 上游地址变化、健康检查和慢启动。
+- 上游地址变化、健康检查 (Health Check)和慢启动。
 
 ### 14.14 HTTP 安全头部与浏览器策略
 
@@ -1458,21 +1645,335 @@ Connection: close
 
 安全头应按业务风险组合，不能代替输入验证、输出编码、认证、授权和 CSRF 防护。
 
-### 14.15 常见漏掉的 HTTP 知识清单
+### 14.15 HTTP 网络安全专题
+
+#### 14.15.1 请求走私 (HTTP Request Smuggling / Desync)与解析差异
+
+HTTP 请求走私 (HTTP Request Smuggling / Desync)主要发生在一条代理到后端连接中，不同组件对请求边界的理解不一致：
+
+```text
+Content-Length 与 Transfer-Encoding 冲突
+  |
+  v
+代理 (Proxy)选择一个边界解释方式
+  |
+  v
+后端选择另一个边界解释方式
+  |
+  v
+后续字节被拼接成另一条请求
+```
+
+常见触发模式：
+
+- 同时存在 `Content-Length` 和 `Transfer-Encoding: chunked`。
+- 重复的 `Content-Length`。
+- 分块长度语法、观察行或换行不一致。
+- 前置代理 (Proxy)和后端对非法字段、重复字段、混合大小写或注释的处理不同。
+- HTTP/1.1 对外连接复用，但后端对请求边界容错程度不同。
+- HTTP/2 到 HTTP/1.1 下游降级时对伪头部、长度和非法字符的处理不一致。
+
+防御原则：
+
+1. 在入口统一拒绝含歧义的长度和分块字段。
+2. 禁止在代理链 (Proxy Chain)中同时接受、合并或重写互相冲突的长度字段。
+3. 后端优先使用严格解析，不容忍非法换行、重复长度和非法分块语法。
+4. 禁止跨用户复用前端到后端的 HTTP/1.1连接时存在可疑请求。
+5. 使用单一受控代理层 (Proxy Layer)并保持 Nginx、网关和后端配置一致。
+6. 优先使用 HTTP/2 或 HTTP/3 内部通信，并对降级边界做专项测试。
+
+不应依赖删除单个头部来修复走私。真正修复应统一规范化和拒绝歧义报文。
+
+#### 14.15.2 主机头攻击 (Host Header Attack)与虚拟主机路由
+
+`Host` 是 HTTP/1.1 的必需字段，反向代理 (Reverse Proxy)、负载均衡 (Load Balancing)器和应用可能同时使用它进行：
+
+- 虚拟主机选择。
+- 路由和端口识别。
+- 密码重置链接域名生成。
+- 缓存键 (Cache Key)生成。
+- CORS 和 CSRF Origin 校验。
+- HMAC 签名输入。
+
+风险包括：
+
+- 使用未校验的 `Host` 拼接绝对 URL。
+- 接受任意主机名并触发密码重置或令牌泄露。
+- 缓存依据客户端 `Host` 分片不一致。
+- 请求被路由到意外租户、开发环境或管理接口。
+- 代理头 (Proxy Header)和真实目标 Host 互相覆盖。
+
+防御措施：
+
+- 在入口维护精确的允许 Host 白名单。
+- 端口与主机名必须分别校验并规范化。
+- 禁止将用户可控 `Host` 直接用于可信重定向或邮件链接。
+- 缓存键 (Cache Key)明确包含规范化 Host。
+- TLS 证书、SNI 和 Host 同时校验。
+- 配置默认拒绝的虚拟主机，避免未匹配的捕获站点。
+
+#### 14.15.3 SSRF、开放重定向 (Open Redirect)与 DNS 重绑定
+
+服务端接收用户提供的 URL 时，不能直接使用它访问任意地址。
+
+```mermaid
+flowchart TD
+    A[用户提供 URL / Host / 图片地址] --> B[应用解析 URL]
+    B --> C{协议、Host、IP 是否允许}
+    C -->|否| D[拒绝]
+    C -->|是| E[解析目标 IP]
+    E --> F{解析后 IP 是否仍为允许地址}
+    F -->|否| D
+    F -->|是| G[使用固定连接并发起请求]
+    G --> H[限制响应大小、重定向和超时]
+```
+
+SSRF 防御重点：
+
+- 只允许 `http` 或 `https`，禁止 `file`、`gopher`、`dict`、`ftp` 等不受控协议。
+- 禁止用户信息段（userinfo）、协议相对 URL 和未经规范化的反斜杠、控制字符。
+- 对十进制、十六进制、八进制、整数、缩写 IPv4 和 IPv4-mapped IPv6 做统一规范化。
+- 禁止回环地址、私有地址、链路本地地址、组播地址和云元数据地址。
+- 对域名解析和实际连接分别做地址校验，防止 DNS 重绑定和 TOCTOU。
+- 禁止或严格限制重定向跳数，并对每次重定向再次校验。
+- 隔离出仅允许外部访问的出站代理或网络区域。
+- 限制出站端口，尤其是 22、25、3306、6379、11211 等敏感端口。
+- 限制响应大小、下载时间、并发量和重定向次数。
+- 不要只过滤字符串前缀或黑名单常见 IP；数字化、编码化和 IPv4-mapped IPv6 等形式都可能绕过。
+
+开放重定向 (Open Redirect)防御：
+
+- 优先使用站内相对路径或预注册目标白名单。
+- 禁止直接使用用户可控 `redirect_url` 拼接为绝对 Location。
+- 重定向前校验协议、主机、端口和开放重定向 (Open Redirect)链。
+- 对外部跳转增加中间确认页并审计来源。
+
+#### 14.15.4 缓存投毒 (Cache Poisoning)与缓存键 (Cache Key)污染
+
+共享缓存可能缓存攻击者诱导的错误响应，并影响其他用户。
+
+常见风险：
+
+- 缓存未包含会影响响应的 `Host`、`Origin`、`Accept-Language` 或自定义头。
+- 未处理未识别参数，但应用根据参数生成外部链接或脚本。
+- 未校验 `X-Forwarded-*` 便据此生成绝对 URL。
+- 缓存了包含用户身份、令牌或个人信息的私有响应。
+- 强缓存 (Strong Cache)配置为动态或鉴权接口。
+- 未对分片缓存、压缩编码和范围请求 (Range Request)的表示做隔离。
+
+防御措施：
+
+- 对动态响应使用 `Cache-Control: no-store` 或 `private`。
+- 缓存键 (Cache Key)明确包含规范化协议、Host、主路径和必要 `Vary` 字段。
+- 对未知查询参数采用规范化或拒绝策略。
+- 设置合理的 `Vary`，避免缓存未按编码、语言和表示分片。
+- 禁止缓存含 `Set-Cookie`、`Authorization` 或个人信息的响应。
+- CDN 和源站统一路径、Host、协议和默认头策略。
+- 对未认证对象和多租户对象加租户隔离标识。
+
+#### 14.15.5 CRLF、响应拆分与头部注入
+
+HTTP/1.1 头部由 CRLF 分隔。用户输入若未检查就写入响应头 (Response Header)或代理日志 (Proxy Log)，可能产生：
+
+- 响应拆分。
+- 注入额外 Set-Cookie。
+- 缓存污染。
+- 请求行或头部被提前结束。
+- 日志伪造和审计记录污染。
+
+现代框架通常会拒绝非法头部字符，但自定义网关、Nginx 配置、代理插件 (Proxy Plugin)和日志模板仍需显式校验。
+
+防御：
+
+- 禁止在头部值中允许裸 CR、LF 或控制字符。
+- 不把用户输入拼接到 `Location`、`Content-Disposition`、Cookie 或代理头 (Proxy Header)中。
+- 对文件名使用安全编码，并限制字符集。
+- 使用结构化日志，禁止把原始用户输入直接拼接为日志行。
+
+#### 14.15.6 HTTP/2、HTTP/3 与降级攻击
+
+HTTP/2 和 HTTP/3 引入伪头部和流语义：
+
+- HTTP/2 必需伪头部：`:method`、`:scheme`、`:authority`、`:path`。
+- HTTP/3 同样使用伪头部，但传输和流控由 QUIC 提供。
+- 边缘代理 (Proxy)和后端降级时必须移除无效伪头部。
+- H2C 明文升级若暴露在互联网，需要额外认证和目标校验。
+- HTTP/2 连接共用多个流，拒绝服务 (Denial of Service, DoS)保护应按连接和流双重控制。
+- 服务端不能假设每个请求都有独立 TCP 连接。
+
+常见风险：
+
+- 下游降级时伪头部冲突、非法 `:authority` 或重复 Host。
+- HTTP/2 请求内多个流共享连接时速率限制配置不一致。
+- 过大 HEADERS 帧、字段压缩膨胀和 HPACK/QPACK 状态异常。
+- 未限制流并发、窗口大小和总请求体大小。
+- 边缘接受明文 h2c，但内部不信任源地址。
+
+防御：
+
+- 限制最大头部大小、头部数量、请求体和流并发。
+- 对伪头部和 Host/Authority 做一致性校验。
+- 禁用不需要的 H2C 明文升级或限制为受信网段。
+- 在代理到后端降级处集中规范化请求。
+- 监控单连接高并发、压缩异常和流取消率。
+
+#### 14.15.7 Cookie 和会话安全
+
+安全 Cookie 基线：
+
+```text
+Set-Cookie: sid=<random>; Secure; HttpOnly; SameSite=Lax; Path=/; __Host-前缀
+```
+
+- 使用 `__Host-` 前缀时不能设置 `Domain`，且应满足 HTTPS 和 `Path=/`。
+- `__Secure-` 前缀要求 Secure 与 HTTPS 上下文，`__Host-` 前缀要求更严格的域和路径限制。
+- `Partitioned` 可用于分区 Cookie（CHIPS），但它不能替代用户数据隔离与服务器端授权。
+- 会话 ID 必须使用密码学安全随机数，登录成功后应轮换。
+- 登出、密码修改和权限变更应主动失效会话或撤销刷新令牌。
+- 避免在 URL、日志、Referer 和错误报告中暴露令牌。
+- Cookie 仅是认证载体之一，服务端仍需授权和对象级访问控制。
+- 防御 CSRF 时应组合 SameSite、Origin/Referer、CSRF Token 和敏感操作重认证。
+- 不要假设 HttpOnly 可以防御全部 XSS 或静态脚本注入。
+
+分布式会话应考虑：
+
+- Redis 连接和密钥安全。
+- 会话固定和并发登录策略。
+- 滚动过期与绝对过期。
+- 多租户会话隔离。
+- 服务端撤销和一致性传播延迟。
+
+#### 14.15.8 TLS、证书与降级安全
+
+部署基线：
+
+- 生产环境只使用 TLS 1.2 或更高版本，优先 TLS 1.3。
+- 禁用 TLS 1.0、TLS 1.1、SSLv2 和 SSLv3。
+- 禁用静态 RSA、RC4、DES、3DES、NULL 和匿名密码套件。
+- 优先 ECDHE 或 TLS 1.3 前向安全密钥交换。
+- 检查证书链 (Certificate Chain)、域名、用途和有效期由客户端严格校验。
+- 在生产浏览器环境启用 HSTS，迁移全部子域名后谨慎考虑 preload。
+- 私钥必须由 HSM、云密钥服务或受限文件权限保护。
+- 建立证书、密钥和中间证书轮换流程。
+- 使用 SNI 选择证书，使用 ALPN 协商应用协议；不要用域名字符串替代证书校验。
+- 双向 TLS（mTLS）适合机密网关、客户端设备和服务间认证，但不能自动保护应用数据。
+- 管理面、数据库和对象存储应优先使用单独的受信网络与最小权限，而不是只依赖证书。
+
+TLS 不能解决：
+
+- 应用逻辑越权。
+- HTTP 到应用的输入校验问题。
+- DNS 污染或错误域名校验。
+- 代理 (Proxy)或服务器上的内容篡改。
+- 日志、数据库和业务缓存泄露。
+- 令牌泄露、受害者操作和用户设备被攻陷。
+
+TLS 1.3 的 0-RTT 需要额外防重放：
+
+- 仅允许幂等或业务上可接受重放的早期请求。
+- 不使用 0-RTT 执行转账、下单、权限变更或删除操作。
+- 应用可结合 `425 Too Early`、幂等键和请求去重。
+
+证书和信任链需要防：
+
+- CA 或私钥被错误颁发和滥用。
+- 培训或测试环境证书被生产客户端意外信任。
+- 中间代理 (Proxy)的自签名证书被管理员证书导入绕过。
+- HSTS、证书固定和证书透明度 (Certificate Transparency)策略配置错误。
+- OCSP 或证书吊销机制不可用时的降级处理。
+
+#### 14.15.9 浏览器现代安全隔离头
+
+除 CORS 和 CSP 外，还应了解：
+
+| 头部或机制 | 防护目标 |
+| --- | --- |
+| `COOP` | 隔离跨源窗口，降低跨文档引用和部分数据泄露 |
+| `COEP` | 要求跨源资源具备适当读取权限 |
+| `CORP` | 限制资源被哪些跨源上下文读取或嵌入 |
+| `Permissions-Policy` | 限制相机、麦克风、地理位置等能力 |
+| `Trusted Types` | 限制危险 DOM sink 的字符串注入 |
+| `Sec-Fetch-*` | 辅助站点识别导航、跨站和资源请求模式 |
+| `Origin-Agent-Cluster` | 请求隔离的 Origin 隔离行为 |
+| Private Network Access | 降低公网页面访问本地或私有网络的风险 |
+
+这些机制不能替代 CORS 和后端授权；浏览器策略只能限制浏览器内部行为，不能阻止直接发起的命令行、脚本或后端请求。
+
+浏览器安全还需防：
+
+- postMessage 缺少严格 `event.origin` 和数据结构校验。
+- iframe sandbox 缺少必要限制或开放多余能力。
+- 点击劫持 (Clickjacking)和拖拽劫持。
+- DOM-based XSS 和模板注入。
+- 混合内容 (Mixed Content)和自动下载。
+- Service Worker 缓存投毒 (Cache Poisoning)或作用域劫持。
+- 浏览器插件、扩展和测试证书造成的额外信任边界。
+
+#### 14.15.10 日志、脱敏 (Data Masking)与可观测性安全
+
+HTTP 可观测性应避免将凭据、正文和个人信息写入日志：
+
+- 不记录完整 `Authorization`、`Cookie`、`Set-Cookie` 和 API Key。
+- 对 Query 参数按字段脱敏 (Data Masking)，不应只删除一部分密钥。
+- 不记录完整请求体或上传文件内容。
+- 日志中使用随机或可关联的 `X-Request-ID`。
+- 限制日志保存周期并控制访问权限。
+- 对代理头 (Proxy Header)伪造和用户提供的请求标识做规范化。
+- 防止换行、控制字符和二进制数据破坏日志格式。
+
+审计日志应能回答：
+
+```text
+谁在何时访问了哪个租户和资源
+  -> 使用了何种方法与状态码 (Status Code)
+  -> 来源 IP 和受信代理链 (Proxy Chain)是什么
+  -> 是否经过重定向、缓存或代理 (Proxy)
+  -> 关联请求是否成功、失败或被限流 (Rate Limiting)
+```
+
+#### 14.15.11 HTTP DoS 与资源耗尽 (Resource Exhaustion)
+
+HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
+
+- 大请求体和大响应体。
+- 高并发慢速请求与慢速响应。
+- 缺少超时的长轮询 (Long Polling)和 SSE。
+- 无限重定向和循环重定向。
+- 大量分片、复杂 Multipart 和嵌套压缩。
+- 高并发 WebSocket、代理隧道 (Proxy Tunnel)或流式连接。
+- HPACK/QPACK 头部压缩膨胀。
+- 未限制的 Range、分页和批量接口。
+- 过量 HTTP/2 流取消、RESET 或 Rapid Reset 模式。
+- 用户可控正则、内容协商 (Content Negotiation)和业务查询。
+- 空闲连接池 (Connection Pool)耗尽、内核端口耗尽和线程池耗尽。
+
+防御措施：
+
+- 限制头部、URL、请求体、响应体和压缩后与解压后大小。
+- 区分连接超时、空闲超时、读取超时、响应超时和总超时。
+- 限流 (Rate Limiting)应覆盖 IP、用户、租户、API 和业务操作。
+- 对 WebSocket、SSE、CONNECT 和慢流设置独立并发和带宽限制。
+- 对 HTTP/2 和 HTTP/3 限制流并发、流取消率、头部膨胀和每连接请求数。
+- 使用熔断 (Circuit Breaking)、隔离和快速失败，不让慢下游拖垮线程池。
+- CDN 和网关应尽量在入口吸收异常流量。
+
+---
+
+### 14.16 常见漏掉的 HTTP 知识清单
 
 定期复习以下主题：
 
 - URI、Host、Origin、Referer 和 CORS 的区别。
-- 方法安全性、幂等性和可缓存性。
-- 状态码的语义，不把所有错误都写成 200。
+- 方法安全性、幂等性 (Idempotency)和可缓存性。
+- 状态码 (Status Code)的语义，不把所有错误都写成 200。
 - 表示头、实体头、通用头和连接头的区别。
-- 强缓存、协商缓存和共享缓存分层。
+- 强缓存 (Strong Cache)、协商缓存 (Negotiation / Revalidation Cache)和共享缓存分层。
 - Cookie、Session、JWT、Bearer 和 OAuth 的适用范围。
-- 内容协商、Vary、ETag 和 Range。
+- 内容协商 (Content Negotiation)、Vary、ETag 和 Range。
 - 分块传输、Trailer、Multipart 和大文件上传。
 - HTTP/1.1 Keep-Alive、HTTP/2 流和 HTTP/3 QUIC。
 - 连接升级、WebSocket、SSE 和 gRPC。
-- 正向代理、反向代理、CONNECT 和隧道。
+- 正向代理 (Forward Proxy)、反向代理 (Reverse Proxy)、CONNECT 和隧道。
 - OPTIONS、TRACE、CONNECT 和 Upgrade 的安全边界。
 - 重定向、重试、幂等键和乐观锁。
 - CSP、HSTS、CORS、SameSite 和 CSRF 防护。
@@ -1481,10 +1982,10 @@ Connection: close
 - 502、503、504 的排查差异。
 - 499 在 Nginx 环境中的客户端断开含义。
 - 0-RTT、1-RTT、HEAD、OPTIONS 和 103 Early Hints。
-- CDN 回源、边缘缓存和源站一致性。
-- 日志脱敏、凭据泄露、代理头伪造和缓存投毒。
+- CDN 回源 (Origin Fetch)、边缘缓存和源站一致性。
+- 日志脱敏 (Data Masking)、凭据泄露、代理头 (Proxy Header)伪造和缓存投毒 (Cache Poisoning)。
 
-### 14.16 权威规范与进一步阅读
+### 14.17 权威规范与进一步阅读
 
 以下资料来自 IETF、WHATWG 和 MDN，可用于核对协议细节：
 
@@ -1504,15 +2005,21 @@ Connection: close
 | WebSocket 安全模型 | [RFC 6455 Section 10 — Security Considerations](https://www.rfc-editor.org/rfc/rfc6455.html#section-10) |
 | SSE 浏览器模型 | [WHATWG HTML Standard — Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) |
 | 浏览器 TLS 使用 | [MDN — Transport Layer Security](https://developer.mozilla.org/docs/Web/Security/Transport_Layer_Security) |
-| 浏览器混合内容和 HTTPS | [MDN — Mixed content](https://developer.mozilla.org/docs/Web/Security/Mixed_content) |
-| 状态码索引 | [IANA — HTTP Status Code Registry](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml) |
+| 浏览器混合内容 (Mixed Content)和 HTTPS | [MDN — Mixed content](https://developer.mozilla.org/docs/Web/Security/Mixed_content) |
+| 请求走私 (HTTP Request Smuggling / Desync)与代理 (Proxy)解析差异 | [OWASP — HTTP Request Smuggling](https://owasp.org/www-community/attacks/HTTP_Request_Smuggling) |
+| SSRF 防御 | [OWASP — Server-Side Request Forgery Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) |
+| 缓存投毒 (Cache Poisoning) | [OWASP — Cache Poisoning](https://owasp.org/www-community/attacks/Cache_Poisoning) |
+| Cookie 安全 | [OWASP — Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) |
+| TLS 安全配置 | [OWASP — Transport Layer Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html) |
+| Web 参数污染与缓存 | [OWASP — HTTP Parameter Pollution](https://owasp.org/www-community/attacks/HTTP_Parameter_Pollution) |
+| 状态码 (Status Code)索引 | [IANA — HTTP Status Code Registry](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml) |
 | HTTP 头部索引 | [IANA — HTTP Field Name Registry](https://www.iana.org/assignments/http-fields/http-fields.xhtml) |
 
-### 14.17 推荐复习顺序
+### 14.18 推荐复习顺序
 
-1. 从 URI、方法、状态码和报文结构理解 HTTP 语义。
+1. 从 URI、方法、状态码 (Status Code)和报文结构理解 HTTP 语义。
 2. 再理解 TCP、TLS 和不同 HTTP 协议版本如何承载这些语义。
-3. 理解缓存、条件请求、内容协商和表示选择。
-4. 理解认证、Cookie、CSRF、CORS、CSP 和代理信任边界。
-5. 理解 CDN、网关、连接池、流式推送和实时通信。
+3. 理解缓存、条件请求、内容协商 (Content Negotiation)和表示选择。
+4. 理解认证、Cookie、CSRF、CORS、CSP 和代理 (Proxy)信任边界。
+5. 理解 CDN、网关、连接池 (Connection Pool)、流式推送和实时通信。
 6. 最后结合抓包、DevTools 和日志完成端到端排障。
