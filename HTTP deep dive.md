@@ -554,10 +554,12 @@ CORS 主要限制脚本读取响应，不能替代服务端认证、授权、速
 
 ```mermaid
 flowchart TD
-    A[收到资源请求] --> B{强缓存 (Strong Cache)是否未过期}
-    B -->|是| C[直接返回本地副本]
-    C --> D[通常不发网络请求]
-    B -->|否| E[进入协商缓存 (Negotiation / Revalidation Cache)校验]
+    A["收到资源请求"] --> B{"本地副本仍新鲜且可直接复用？"}
+    B -->|是| C["直接使用本地副本"]
+    C --> D["完成请求；无需访问服务器"]
+    B -->|否| E["本地副本不能直接复用"]
+    E --> F["发起 HTTP 请求"]
+    F --> G["有验证器时进入协商缓存校验"]
 ```
 
 常用字段：
@@ -588,12 +590,20 @@ sequenceDiagram
 ### 6.3 CDN 命中与回源 (Origin Fetch)
 
 ```mermaid
-flowchart TD
-    A[用户] --> B[就近 CDN 边缘节点 (Edge Node)]
-    B -->|HIT| C[直接返回缓存]
-    B -->|MISS| D[回源 (Origin Fetch)请求源站]
-    D --> E[源站返回资源]
-    E --> F[边缘节点 (Edge Node)缓存并返回]
+sequenceDiagram
+    participant C as 客户端
+    participant E as CDN 边缘节点与缓存
+    participant O as 源站
+    C->>E: HTTP 请求
+    E->>E: 查询边缘缓存
+    alt 缓存命中（HIT）
+        E-->>C: 返回缓存的 HTTP 响应
+    else 缓存未命中（MISS）
+        E->>O: 回源请求
+        O-->>E: 返回源站响应
+        E->>E: 按缓存策略保存响应（若允许）
+        E-->>C: 返回 HTTP 响应
+    end
 ```
 
 部署静态资源时可使用内容 Hash，并为 HTML 设置较短缓存或禁用缓存。
@@ -1024,16 +1034,22 @@ Content-Type: multipart/form-data; boundary=...
 
 ```mermaid
 flowchart LR
-    C[客户端] --> P[正向代理 (Forward Proxy)]
-    P --> S[(外部服务器)]
+    subgraph F["正向代理：代理代表客户端访问外部源站"]
+        C1["客户端"] -->|请求| P1["正向代理"] -->|转发请求| O1["外部源站"]
+        O1 -. 响应 .-> P1
+        P1 -. 响应 .-> C1
+    end
 ```
 
 ```mermaid
 flowchart LR
-    C[客户端] --> R[反向代理 (Reverse Proxy) / 网关]
-    R --> A[应用实例]
-    R --> O[(对象存储)]
-    R --> D[(数据库)]
+    subgraph R["反向代理：代理代表服务端接收请求"]
+        C2["客户端"] -->|请求| P2["反向代理 / 网关"] -->|按路由转发| A["应用服务"]
+        A -. 响应 .-> P2
+        P2 -. 响应 .-> C2
+        A -->|按需访问| D[("数据库 / 缓存")]
+        D -. 查询结果 .-> A
+    end
 ```
 
 反向代理 (Reverse Proxy)应分清连接边界：
@@ -1058,8 +1074,7 @@ sequenceDiagram
     participant C as 客户端
     participant P as HTTP 代理 (Proxy)
     participant T as 目标服务器
-    C->>P: CONNECT example.com:443 HTTP/1.1
-    C->>P: Host: example.com:443
+    C->>P: 单个 CONNECT 请求：authority example.com:443，Host: example.com:443
     P->>P: 校验用户、目标、端口与策略
     P->>T: 建立 TCP 连接
     alt 连接成功
@@ -1625,10 +1640,15 @@ HTTP/3 基于 QUIC，提供独立流重传、弱网恢复和连接迁移。因�
 
 ```mermaid
 flowchart TD
-    A[浏览器瀑布流] --> B[DNS / TCP / TLS / TTFB / Download]
-    B --> C[网络慢：DNS、握手、重传、代理 (Proxy)、CDN]
-    B --> D[TTFB 慢：网关、应用、数据库、RPC]
-    B --> E[Download 慢：响应体、压缩、带宽、代理 (Proxy)]
+    A["检查浏览器瀑布流与阶段耗时"] --> B{"哪个阶段耗时占主导？"}
+    B -->|排队| C["检查客户端并发限制与网关排队"]
+    B -->|DNS、连接或 TLS| D["检查解析、建连、握手、重传、代理与 CDN"]
+    B -->|TTFB| E["检查网关、应用、数据库与下游 RPC"]
+    B -->|下载| F["检查响应体大小、压缩、带宽与代理"]
+    C --> G["结合 Request ID、时间戳和两端日志验证"]
+    D --> G
+    E --> G
+    F --> G
 ```
 
 排障时应关联以下信息：
