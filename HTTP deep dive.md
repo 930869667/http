@@ -1630,6 +1630,73 @@ HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
 
 ---
 
+#### 8.15.12 网络与浏览器隐私泄露 (Network and Browser Privacy Exposure)
+
+HTTPS 加密 HTTP 内容，但不等于匿名通信，也不会自动隐藏所有网络元数据。不同观察者能看到的信息不同：
+
+| 观察者 | 可能看到的信息 |
+| --- | --- |
+| 本地网络或链路观察者 | 未加密 DNS 查询、目标 IP、连接时间和流量大小；未成功协商 ECH 时还可能看到 SNI。经 VPN 隧道传输时，通常只能看到 VPN 入口，而非隧道内目标 IP |
+| 递归 DNS 服务 | 其收到的域名查询、时间及查询来源地址；DoH/DoT 不会对该解析服务隐藏查询内容 |
+| 网站、CDN 或反向代理 | 连接来源 IP、解密后的 HTTP 头部和 Cookie、Referer，以及可用于关联请求的标识 |
+| WebRTC 应用、对端或 STUN/TURN 服务 | 取决于 ICE 候选类型和连接策略，可能获得本地地址、NAT 映射后的公网地址或中继地址 |
+
+#### DNS 查询泄露 (DNS Leak)
+
+DNS 泄露通常指查询意外发送到预期信任边界之外的解析服务，例如 VPN 已连接，但浏览器或操作系统仍通过本地网络向其他 DNS 服务查询。它不只是“DNS 使用明文”的同义词。
+
+- 普通 DNS 通常通过 UDP 或 TCP 53 端口传输；未加密时，链路上的观察者可能读取或篡改查询。
+- DNS over TLS (DoT) 和 DNS over HTTPS (DoH) 加密客户端到所选解析服务之间的传输，可减少沿途观察和篡改；但所选解析服务仍能看到查询，且目标 IP、连接时间等信息不因此消失。
+- DNSSEC 用于验证 DNS 数据来源和完整性，不提供查询内容的机密性。
+- 分流 VPN、IPv6、浏览器自带 DoH、操作系统解析配置和企业策略可能让 DNS 请求走不同路径；需要将它们作为一个整体检查。
+
+缓解措施：
+
+- 明确选择并信任递归 DNS 服务，了解其日志和隐私政策。
+- 让操作系统、浏览器、VPN 和 IPv4/IPv6 的 DNS 配置符合预期；确认 VPN 是否接管 DNS，以及浏览器是否使用独立 DoH 服务。
+- 在受管网络中通过出站策略限制非预期 DNS 路径，并兼顾 DoH、DoT 等加密 DNS 服务及业务兼容性。
+- 不要把 DNSSEC 误当作 DNS 隐私保护，也不要把 DoH/DoT 误当作对解析服务匿名。
+
+#### SNI 暴露与加密客户端问候 (SNI Exposure and Encrypted ClientHello, ECH)
+
+服务器名称指示 (SNI, Server Name Indication) 通常位于 TLS ClientHello 中。即使使用 TLS 1.3，在成功协商 ECH 之前，普通 ClientHello 中的 SNI 仍可能被链路观察者读取；TLS 加密 HTTP 内容并不自动隐藏它。SNI 暴露的是主机名，不是 URL 路径、查询参数或 HTTP 正文。
+
+加密客户端问候 (ECH, Encrypted ClientHello) 可在客户端与服务端支持并成功协商时，加密包含真实 SNI 的内部 ClientHello。ECH 配置通常通过 DNS HTTPS/SVCB 记录等机制发布。它不能单独隐藏 DNS 查询、目标 IP、连接时间或流量大小；外层 ClientHello 仍可能显示公开名称等信息。若 ECH 配置缺失、客户端/服务端不支持或协商未成功，真实 SNI 仍可能暴露。
+
+- 使用 HTTPS 只能保护应用数据，不代表 SNI 已隐藏。
+- ECH 需要客户端、服务端/CDN 和 ECH 配置发布链路共同支持；应验证实际协商结果，而非只看客户端是否声称支持。
+- 加密 DNS 可减少链路观察者看到域名查询，但解析服务仍知道查询内容；ECH 也不会隐藏连接目标 IP。
+- 企业代理、审计和域名路由可能依赖 SNI；部署 ECH 时应同时评估兼容性、路由和可观测性。
+
+#### WebRTC ICE 候选地址泄露 (WebRTC ICE Candidate Address Exposure)
+
+WebRTC 使用交互式连通性建立 (ICE, Interactive Connectivity Establishment) 收集并测试候选网络路径。候选地址可能被页面脚本读取，并通过信令 (Signaling)发送给通信对端：
+
+| ICE 候选类型 | 含义 | 隐私边界 |
+| --- | --- | --- |
+| 主机候选 (Host Candidate) | 本机网络接口上的地址 | 现代浏览器可能用 mDNS 名称替代本地 IP，减少其向远端暴露；具体行为依浏览器与策略而异 |
+| 服务器反射候选 (Server-Reflexive Candidate, `srflx`) | STUN 服务器观察到的 NAT 映射地址 | 可能暴露用户的公网出口 IP 和端口 |
+| 中继候选 (Relay Candidate) | TURN 中继分配的地址 | 对端通常看到中继地址；TURN 服务仍能观察到与其建立连接的客户端网络地址 |
+
+WebRTC 使用 ICE/STUN 的 UDP 流量不一定经过普通 HTTP 代理，也不一定自动遵循 VPN 的预期路由；分流、IPv6 或隧道策略不一致时，可能暴露原始网络地址。现代浏览器的 mDNS 候选隐藏不能遮蔽公网 `srflx` 候选，也不应被当作完整匿名保护。摄像头/麦克风权限提示也不是 WebRTC 地址暴露的通用防线。
+
+缓解措施：
+
+- 对不可信站点和第三方脚本限制访问，并审查浏览器 WebRTC 隐私策略。
+- 若要求对通信对端隐藏直连地址，在应用支持时采用仅中继 (relay-only) 的 TURN 策略；这会增加延迟和中继成本，且 TURN 服务仍属于信任边界。
+- 验证 VPN 是否覆盖 WebRTC 所需的 UDP、IPv4 和 IPv6 流量；仅配置浏览器 HTTP/SOCKS 代理并不保证覆盖 ICE。
+- 不需要 WebRTC 时，可按组织策略限制或禁用相关能力；不要将其作为所有用户的默认建议。
+
+#### 其他 HTTP 与浏览器元数据暴露
+
+- Referer 头部 (Referer Header) 可能包含来源页面信息。现代浏览器通常采用 `strict-origin-when-cross-origin`，但同源请求仍可能包含完整 URL；策略和浏览器行为需实际确认。
+- 不要把口令、访问令牌或其他敏感值放进 URL 查询参数；URL 可能进入浏览器历史、访问日志、分析系统和 Referer。
+- 网站在 TLS 终止后能读取 HTTP 头部、Cookie 和请求内容；用户代理 (User Agent)、Accept-Language、Client Hints 等信息也可能参与用户关联或浏览器指纹 (Browser Fingerprinting)。
+- TLS/HTTP 流量的目标 IP、连接时序和数据大小等流量元数据 (Traffic Metadata)可能被用于流量分析 (Traffic Analysis)，但链路观察者通常无法据此直接读取 HTTPS 正文。
+- 对外部跳转和敏感页面设置合适的 Referrer-Policy；日志和分析系统应最小化收集并脱敏标识符。
+
+---
+
 ### 8.16 HTTP 核心主题核查清单
 
 核对以下协议语义、实现边界与安全控制：
@@ -1655,6 +1722,7 @@ HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
 - 0-RTT、1-RTT、HEAD、OPTIONS 和 103 Early Hints。
 - CDN 回源 (Origin Fetch)、边缘缓存和源站一致性。
 - 日志脱敏 (Data Masking)、凭据泄露、代理头 (Proxy Header)伪造和缓存投毒 (Cache Poisoning)。
+- DNS 泄露、SNI/ECH 可见性、WebRTC ICE 候选地址，以及 Referer 和流量元数据的隐私边界。
 
 ### 8.17 权威规范与进一步阅读
 
@@ -1672,6 +1740,14 @@ HTTP 层常见拒绝服务 (Denial of Service, DoS)面：
 | TLS 1.2 | [RFC 5246 — TLS 1.2](https://www.rfc-editor.org/rfc/rfc5246.html) |
 | TLS 1.3 | [RFC 8446 — TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446.html) |
 | 废弃 TLS 1.0/1.1 | [RFC 8996 — Deprecating TLS 1.0 and TLS 1.1](https://www.rfc-editor.org/rfc/rfc8996.html) |
+| TLS SNI 扩展 | [RFC 6066 — TLS Extensions](https://www.rfc-editor.org/rfc/rfc6066.html) |
+| 加密客户端问候 (ECH) | [RFC 9849 — TLS Encrypted Client Hello](https://www.rfc-editor.org/rfc/rfc9849.html) |
+| DNS over TLS | [RFC 7858 — Specification for DNS over TLS](https://www.rfc-editor.org/rfc/rfc7858.html) |
+| DNS over HTTPS | [RFC 8484 — DNS Queries over HTTPS](https://www.rfc-editor.org/rfc/rfc8484.html) |
+| WebRTC IP 地址处理 | [RFC 8828 — WebRTC IP Address Handling Requirements](https://www.rfc-editor.org/rfc/rfc8828.html) |
+| WebRTC ICE | [RFC 8445 — Interactive Connectivity Establishment](https://www.rfc-editor.org/rfc/rfc8445.html) |
+| STUN | [RFC 8489 — Session Traversal Utilities for NAT](https://www.rfc-editor.org/rfc/rfc8489.html) |
+| TURN | [RFC 8656 — Traversal Using Relays around NAT](https://www.rfc-editor.org/rfc/rfc8656.html) |
 | WebSocket 握手与帧 | [RFC 6455 — The WebSocket Protocol](https://www.rfc-editor.org/rfc/rfc6455.html) |
 | WebSocket 安全模型 | [RFC 6455 Section 10 — Security Considerations](https://www.rfc-editor.org/rfc/rfc6455.html#section-10) |
 | SSE 浏览器模型 | [WHATWG HTML Standard — Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) |
@@ -2020,6 +2096,8 @@ tcp.analysis.zero_window
 | 公开密钥基础设施 (PKI) | PKI (Public Key Infrastructure) |
 | 证书颁发机构 (CA) | CA (Certificate Authority) |
 | 服务器名称指示 (SNI) | SNI (Server Name Indication) |
+| SNI 暴露 | SNI Exposure |
+| 加密客户端问候 | ECH (Encrypted ClientHello) |
 | 应用层协议协商 (ALPN) | ALPN (Application-Layer Protocol Negotiation) |
 | 前向保密 (Forward Secrecy) | Forward Secrecy / PFS (Perfect Forward Secrecy) |
 | 源服务器 (Origin Server) | Origin Server |
@@ -2036,6 +2114,14 @@ tcp.analysis.zero_window
 | 长轮询 (Long Polling) | Long Polling |
 | 服务器推送事件 (SSE) | SSE (Server-Sent Events) |
 | 全双工通信协议 (WebSocket) | WebSocket |
+| Web 实时通信 | WebRTC (Web Real-Time Communication) |
+| 交互式连通性建立 | ICE (Interactive Connectivity Establishment) |
+| 主机候选地址 | Host Candidate |
+| 服务器反射候选地址 | Server-Reflexive Candidate |
+| 中继候选地址 | Relay Candidate |
+| 信令 | Signaling |
+| NAT 会话穿越实用程序 | STUN (Session Traversal Utilities for NAT) |
+| NAT 中继穿越 | TURN (Traversal Using Relays around NAT) |
 | 远程过程调用框架 (gRPC) | gRPC (gRPC Remote Procedure Calls) |
 | 多路复用 (Multiplexing) | Multiplexing |
 | 队头阻塞 (Head-of-Line Blocking) | HOL Blocking (Head-of-Line Blocking) |
@@ -2119,6 +2205,8 @@ tcp.analysis.zero_window
 | 熔断器 | Circuit Breaker |
 | 可观测性 | Observability |
 | 分布式追踪 | Distributed Tracing |
+| 流量元数据 | Traffic Metadata |
+| 流量分析 | Traffic Analysis |
 | 请求关联标识 | Request ID / Correlation ID |
 | 安全信息与事件管理 | SIEM (Security Information and Event Management) |
 | 网关 | Gateway |
@@ -2133,12 +2221,17 @@ tcp.analysis.zero_window
 | 客户端 | Client |
 | 浏览器 | Browser |
 | 用户代理 | User Agent |
+| 浏览器指纹 | Browser Fingerprinting |
+| 来源策略 | Referrer-Policy |
 | 路由器 | Router |
 | 交换机 | Switch |
 | 网段 | Network Segment |
 | 子网掩码 | Subnet Mask |
 | 默认网关 | Default Gateway |
 | 域名解析缓存 | DNS Cache |
+| DNS 泄露 | DNS Leak |
+| DNS over TLS | DoT (DNS over TLS) |
+| DNS over HTTPS | DoH (DNS over HTTPS) |
 | 存根解析器 | Stub Resolver |
 | 递归 DNS 解析器 | Recursive DNS Resolver / Recursive Caching Resolver |
 | 权威域名服务器 | Authoritative DNS Server |
