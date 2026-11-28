@@ -136,47 +136,55 @@ flowchart TD
 
 发送端从应用层向下传递数据时，各层会加入自己的控制信息；接收端则反向逐层解析。这个过程分别称为封装 (Encapsulation) 和解封装 (Decapsulation)。
 
-下面的框线表示包含关系：外层数据单元包住内层负载；图中不使用箭头，以免把嵌套关系误读为数据流向。接收端从最外层开始逐层解析。以太网帧尾的 FCS 用于差错检测。
+下面的框线表示包含关系：外层数据单元包住内层负载。每层按“左侧首部、中间负载、右侧尾部（若有）”排列；图中的布局连接不可见，不表示数据流向。接收端从最外层开始逐层解析。
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontSize": "20px"}}}%%
-flowchart TB
+flowchart LR
     subgraph TCP_FRAME["以太网帧：HTTP/1.1、HTTP/2 over TLS/TCP"]
-        direction TB
+        direction LR
         ETH_HEADER["帧头<br/>目的/源 MAC"]
         subgraph TCP_IP["IP 包"]
-            direction TB
+            direction LR
             IP_HEADER["IP 首部<br/>源/目的 IP · TTL/Hop Limit · 协议号"]
             subgraph TCP_SEGMENT["TCP 段"]
-                direction TB
+                direction LR
                 TCP_HEADER["TCP 首部<br/>端口 · Seq/Ack · 标志位 · 窗口 · 校验和"]
                 subgraph TLS_RECORD["TLS 记录（HTTPS 时）"]
-                    direction TB
+                    direction LR
                     TLS_HEADER["TLS 记录头"]
                     HTTP_DATA["加密保护的 HTTP 数据"]
                 end
             end
         end
         ETH_FCS["帧尾：FCS"]
+        ETH_HEADER ~~~ TCP_IP ~~~ ETH_FCS
+        IP_HEADER ~~~ TCP_SEGMENT
+        TCP_HEADER ~~~ TLS_RECORD
+        TLS_HEADER ~~~ HTTP_DATA
     end
 
     subgraph QUIC_FRAME["以太网帧：HTTP/3 over QUIC/UDP"]
-        direction TB
+        direction LR
         ETH_HEADER_3["帧头<br/>目的/源 MAC"]
         subgraph QUIC_IP["IP 包"]
-            direction TB
+            direction LR
             IP_HEADER_3["IP 首部<br/>源/目的 IP · TTL/Hop Limit · 协议号"]
             subgraph UDP_DATAGRAM["UDP 数据报"]
-                direction TB
+                direction LR
                 UDP_HEADER["UDP 首部<br/>端口 · 长度 · 校验和"]
                 subgraph QUIC_PACKET["QUIC 包"]
-                    direction TB
+                    direction LR
                     QUIC_HEADER["QUIC 头<br/>连接 ID 等"]
                     HTTP3_DATA["加密保护的 HTTP/3 数据"]
                 end
             end
         end
         ETH_FCS_3["帧尾：FCS"]
+        ETH_HEADER_3 ~~~ QUIC_IP ~~~ ETH_FCS_3
+        IP_HEADER_3 ~~~ UDP_DATAGRAM
+        UDP_HEADER ~~~ QUIC_PACKET
+        QUIC_HEADER ~~~ HTTP3_DATA
     end
 ```
 
