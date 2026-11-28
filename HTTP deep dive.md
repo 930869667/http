@@ -201,18 +201,37 @@
 ## 全链路概览
 
 ```mermaid
-flowchart LR
-    A[浏览器 / curl] --> B[DNS 寻址]
-    B --> C[TCP / QUIC 建连]
-    C --> D[TLS 认证与密钥协商 (Key Exchange)]
-    D --> E[HTTP 请求]
-    E --> F[CDN / 网关]
-    F --> G[应用服务]
-    G --> H[(数据库 / 缓存 / RPC)]
-    H --> G
-    G --> F
-    F --> E
-    E --> A
+sequenceDiagram
+    autonumber
+    participant C as 客户端（浏览器 / curl）
+    participant D as DNS 递归解析器
+    participant A as 权威 DNS
+    participant E as CDN 边缘节点 / TLS 入口
+    participant G as 源站网关 / 应用
+    participant B as 数据库 / 缓存 / 下游服务
+
+    Note over C,D: 仅在本地 DNS 缓存未命中时执行解析
+    C->>D: 查询域名
+    D->>A: 递归解析所需的 DNS 查询
+    A-->>D: 返回 A / AAAA 等记录
+    D-->>C: 返回目标 IP
+
+    C->>E: 建立 TCP 或 QUIC 连接
+    C->>E: TLS 握手（HTTPS）
+    Note over C,E: TLS 终止后协商 HTTP/1.1、HTTP/2 或 HTTP/3
+    C->>E: HTTP 请求
+    E->>E: 检查边缘缓存
+
+    alt 缓存命中（HIT）
+        E-->>C: 返回缓存的 HTTP 响应
+    else 缓存未命中（MISS）
+        E->>G: 转发请求 / 回源
+        G->>B: 查询或写入数据
+        B-->>G: 返回下游结果
+        G-->>E: 返回源站 HTTP 响应
+        E->>E: 按缓存策略保存响应（若允许）
+        E-->>C: 返回 HTTP 响应
+    end
 ```
 
 学习时应同时关注：
