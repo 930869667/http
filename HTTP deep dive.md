@@ -464,24 +464,92 @@ TLS 1.2 和 TLS 1.3 都可通过会话恢复减少握手成本，但机制不同
 
 ## 三、HTTP 报文与协议演进
 
-### 3.1 报文结构
+HTTP 使用请求—响应 (Request–Response) 模型。HTTP/1.1 在线路上采用文本起始行和头部字段；HTTP/2 与 HTTP/3 保留大部分 HTTP 语义，但改用二进制帧和伪头部传递信息。因此，下文的逐行报文示例专指 HTTP/1.1。
+
+### 3.1 HTTP 请求报文 (HTTP Request Message)
+
+HTTP/1.1 请求报文的基本结构是：请求行、零个或多个头部字段、一个空行，以及可选的消息体 (Message Body)。
+
+起始行和每个头部字段行以 CRLF (`\r\n`) 结束；头部结束后还要有一个空行（另一个 CRLF）。消息体如果存在，紧接在空行之后。
 
 ```text
-请求行:  METHOD SP Request-Target SP HTTP-Version CRLF
-请求头 (Request Header):  Header-Name ": " Header-Value CRLF
-空行:    CRLF
-请求体:  Optional octets
+POST /v1/items HTTP/1.1
+Host: api.example.test
+Accept: application/json
+Content-Type: application/json
+Content-Length: 11
+
+{"ok":true}
 ```
+
+示例消息体 `{"ok":true}` 是 11 个 ASCII 字节；围栏代码块末尾的排版换行不属于消息体。
+
+请求行由方法 (Method)、请求目标 (Request Target) 和协议版本组成，三者以空格分隔。请求目标的 origin-form、absolute-form、authority-form 和 asterisk-form 见第 8.1 节。
+
+- **方法 (Method)** 表达客户端希望执行的语义，例如读取、创建或删除；方法语义不等于具体实现方式。
+- **请求目标 (Request Target)** 标识要访问的资源或代理目标。HTTP/1.1 的 `Host` 字段标识目标主机，且是必需字段。
+- **头部字段 (Header Field)** 携带内容类型、协商偏好、认证信息、缓存条件等元数据。字段名大小写不敏感；重复字段只有在对应字段定义允许时才能按逗号列表合并。
+- **空行**用于分隔头部与消息体。消息体可以不存在，也可以承载 JSON、表单、文件或其他表示数据。
+- `Content-Type` 描述消息体媒体类型；消息体长度和分帧由 `Content-Length` 或 HTTP/1.1 的传输编码等规则确定。不要同时发送互相冲突的长度信息；解析歧义可能导致请求走私，见第 5.5 节。
+
+GET 请求通常没有消息体，读取请求数据应通过目标 URI 和查询参数等方式表达；其他方法是否允许消息体及其含义，应按方法和具体规范判断。
+
+### 3.2 HTTP 响应报文 (HTTP Response Message)
+
+HTTP/1.1 响应报文由状态行、零个或多个头部字段、一个空行，以及可选的消息体组成：
 
 ```text
-HTTP/1.1 200 OK\r\n
-Content-Type: application/json\r\n
-Content-Length: 24\r\n
-\r\n
-{"page":2,"result":[]}
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 11
+Cache-Control: no-store
+
+{"ok":true}
 ```
 
-### 3.2 方法与幂等性 (Idempotency)
+示例响应的 JSON 消息体同样是 11 个 ASCII 字节；围栏代码块末尾的排版换行不属于消息体。
+
+- **状态行**包含协议版本、三位状态码 (Status Code) 和可选的原因短语 (Reason Phrase)。客户端应根据状态码和响应头判断结果，不应依赖原因短语的具体文字。
+- **响应头部**可描述内容类型、内容编码、缓存策略、验证器、重定向目标及其他元数据。字段名大小写不敏感；重复字段应按其定义解释，多个 `Set-Cookie` 字段不能合并成一个逗号分隔字段。
+- **响应消息体**通常承载返回的表示数据，但是否存在及如何解释，取决于请求方法和状态码。
+- 对 `HEAD` 请求的响应、所有 `1xx` 响应、`204 No Content` 和 `304 Not Modified` 响应，不包含普通消息体。成功的 `CONNECT` 响应会转入隧道模式，而不是返回普通资源表示。
+- 在 HTTP/2 和 HTTP/3 中，状态码通过 `:status` 伪头部传递；没有 HTTP/1.1 格式的状态行或原因短语。
+
+`Content-Type` 描述媒体类型，`Content-Encoding` 描述表示数据的内容编码，`Content-Length` 以字节数描述消息内容长度。它们含义不同，不能相互替代。响应中的 `Content-Length` 描述消息内容的长度；例如 HEAD 响应可带有与对应 GET 表示长度相同的 `Content-Length`，但仍不发送消息体。
+
+### 3.3 常见报文体格式与媒体类型 (Message Body Formats and Media Types)
+
+`Content-Type` 的基本形式是 `type/subtype; parameter=value`，用于说明当前请求或响应消息体应按什么媒体类型 (Media Type)解释。它不表示传输编码，也不决定 HTTP 消息边界。
+
+| 格式 / 场景 | 常见 `Content-Type` | 说明 |
+| --- | --- | --- |
+| JSON API | `application/json` | 结构化数据；互操作时使用 UTF-8。通常不需要 `charset` 参数。 |
+| 纯文本 (Plain Text) | `text/plain; charset=utf-8` | 人类可读文本；明确字符集，避免不同端采用不同默认值。 |
+| HTML 页面 (HTML Document) | `text/html; charset=utf-8` | HTML 文档；浏览器会按 HTML 规则处理。 |
+| URL 编码表单 (URL-Encoded Form) | `application/x-www-form-urlencoded` | 字段以 `&` 分隔，名称和值以 `=` 分隔；空格常编码为 `+`，其他字节使用百分号编码 (Percent-Encoding)。 |
+| 多部分表单 (Multipart Form) | `multipart/form-data; boundary=abc123` | 多个字段和文件组成多个 part；每部分有自己的头部和内容，分隔符由 boundary 定义。 |
+| 原始二进制 (Raw Binary) | `application/octet-stream` | 通用字节流，不声明内部格式；常用于原始文件上传或下载。 |
+| CSV / XML / PDF / 图片 | `text/csv; charset=utf-8`、`application/xml`、`application/pdf`、`image/png` 等 | 按具体表示格式选择注册的媒体类型；不要仅凭文件名推断真实内容类型。 |
+| SSE 事件流 (Server-Sent Events Stream) | `text/event-stream` | UTF-8 文本事件流，事件以空行分隔；不是普通 JSON 文档，详见第 7.2 节。 |
+| 换行分隔 JSON (Newline Delimited JSON, NDJSON) | 常见约定 `application/x-ndjson` | 每行一个独立 JSON 值，适合逐条处理；它不同于一个整体 JSON 数组，媒体类型使用需与 API 约定一致。 |
+
+URL 编码表单 (URL-Encoded Form) 示例：
+
+```text
+name=Alice+Smith&language=C%2B%2B&tag=HTTP%2F3&city=%E4%B8%AD%E6%96%87
+```
+
+表单数据应按 UTF-8 字节进行百分号编码；字面量 `+` 编码为 `%2B`，空格编码为 `+`。同名字段可以重复出现，服务端应使用框架提供的表单解析器，而不是自行按字符串拆分。这种格式不适合直接承载任意二进制文件。
+
+多部分表单适用于同一请求中同时包含普通字段和文件；边界和每部分头部的完整报文示例见第 8.9 节。若只有一个文件且接口约定收取原始字节流，也可直接发送 `application/octet-stream`。
+
+下载文件时，响应可使用 `Content-Disposition: attachment` 提示浏览器按附件处理；文件名和类型仍应按不可信输入处理。
+
+`Accept` 表示客户端可接受的响应媒体类型，`Content-Type` 表示实际发送的消息体类型；例如客户端可请求 JSON，而服务端按协商结果返回 JSON 或其他格式。`Content-Encoding` 描述对表示数据施加的内容编码（如 `gzip`），通常不改变其 `Content-Type`；例如压缩 JSON 仍可声明 `Content-Type: application/json`。
+
+解析前不能信任客户端提交的 `Content-Type`。服务端仍应验证文件内容、大小和业务字段；浏览器输出 HTML 时还需正确编码并配置合适的安全策略，避免把不可信内容作为可执行内容处理。
+
+### 3.4 方法与幂等性 (Idempotency)
 
 | 方法 | 安全读操作 | 幂等 | 常见用途 |
 | --- | --- | --- | --- |
@@ -493,16 +561,16 @@ Content-Length: 24\r\n
 
 幂等表示重复执行不会改变目标结果，并不保证网络传输只执行一次。支付和写操作应使用幂等键或服务端去重。
 
-### 3.3 状态码 (Status Code)分类
+### 3.5 状态码 (Status Code)分类
 
-- `2xx`：请求成功接收并处理。
+- `2xx`：请求成功；具体完成程度取决于状态码，例如 `202 Accepted` 表示已接受处理，不表示处理已完成。
 - `3xx`：需要继续重定向或缓存校验。
 - `4xx`：请求侧参数、认证或权限错误。
 - `5xx`：服务端或网关处理失败。
 
 不建议在接口中使用 `200` 包裹所有业务错误，应通过状态码 (Status Code)表达请求结果，并保留稳定的业务错误码。
 
-### 3.4 内容协商 (Content Negotiation)
+### 3.6 内容协商 (Content Negotiation)
 
 ```mermaid
 sequenceDiagram
@@ -517,15 +585,10 @@ sequenceDiagram
 
 `Vary` 告诉共享缓存：响应是否可复用取决于哪些请求头 (Request Header)。
 
-### 3.5 分块传输与断点续传
+### 3.7 消息体分帧、分块传输与断点续传
 
-能够预先计算长度时使用 `Content-Length`：
-
-```text
-Content-Length: 1234
-```
-
-无法预先计算长度时使用分块传输：
+- **`Content-Length`** 表示消息内容的字节长度，可预先确定内容长度时使用。
+- **`Transfer-Encoding: chunked`** 是 HTTP/1.1 的消息分帧机制，适用于发送端无法预先确定总长度的场景。它不等于 `Content-Encoding`，也不是 HTTP/2 或 HTTP/3 的分帧方式。
 
 ```text
 Transfer-Encoding: chunked
@@ -535,27 +598,31 @@ Transfer-Encoding: chunked
 0\r\n\r\n
 ```
 
-断点续传使用 Range：
+分块传输编码的块边界用于界定 HTTP/1.1 消息内容；接收端解码后，应用获得的是拼接后的内容。HTTP/1.1 发送方不得在同一消息中同时发送 `Transfer-Encoding` 与 `Content-Length`；接收方也应拒绝或按规范谨慎处理这类歧义报文。
+
+断点续传和部分读取使用 Range 请求：
 
 ```text
 Range: bytes=0-99
 
 HTTP/1.1 206 Partial Content
-Content-Range: bytes 0-99/1256
+Content-Range: bytes 0-99/<资源总长度>
 Content-Length: 100
 ```
 
 合并分片前应校验字节范围、资源版本和完整性。
 
-### 3.6 HTTP/1.1、HTTP/2 与 HTTP/3
+### 3.8 HTTP 协议演进 (HTTP Protocol Evolution)
 
-| 核心维度 | HTTP/1.1 | HTTP/2 | HTTP/3 |
+| 版本 | 报文与承载 | 主要能力 | 关键限制或变化 |
 | --- | --- | --- | --- |
-| 底层协议 | TCP | TCP | UDP / QUIC |
-| 编码 | 文本报文 | 二进制分帧 | QUIC 加密帧 |
-| 并发 | 长连接串行或多连接 | 单连接多流 | 独立流多路复用 (Multiplexing) |
-| 头部压缩 | 无压缩 | HPACK | QPACK |
-| 队头阻塞 (Head-of-Line Blocking) | 应用层和传输层均存在 | TCP 丢包仍阻塞连接 | 流之间相互隔离 |
+| HTTP/0.9 | 简单文本请求；仅有 GET，响应无状态行和头部 | 最早期的 Web 传输形式 | 不具备现代 HTTP 的状态码、头部和方法语义 |
+| HTTP/1.0 | 文本起始行、头部和消息体；常以连接关闭界定响应结束 | 引入状态码、头部、媒体类型和多种方法 | 默认连接管理效率较低 |
+| HTTP/1.1 | 文本报文，通常使用持久 TCP 连接 | 必需的 Host、缓存、Range、内容协商、分块传输 | 多个请求可复用连接；流水线支持有限，实际部署受响应顺序约束 |
+| HTTP/2 | TCP 上的二进制帧和多路复用流 | HPACK 头部压缩、流量控制、并发流 | TCP 丢包仍会阻塞同一连接中的所有流 |
+| HTTP/3 | QUIC/UDP 上的 HTTP 帧和独立流 | QPACK 头部压缩、连接迁移；使用 TLS 1.3 建立安全连接 | 流间传输层队头阻塞显著降低，但网络和中间设备对 QUIC 的支持不一 |
+
+HTTP 版本改变报文的线路编码、连接管理和传输承载，不意味着应用层方法、状态码和大部分头部语义完全重写。HTTP/2 和 HTTP/3 不传输 HTTP/1.1 的文本起始行；请求方法、目标和状态等信息通过伪头部表达，例如 `:method`、`:scheme`、`:authority`、`:path` 和 `:status`。
 
 ---
 
@@ -1052,7 +1119,7 @@ WebRTC 使用 ICE/STUN 的 UDP 流量不一定经过普通 HTTP 代理，也不�
 
 #### 其他 HTTP 与浏览器元数据暴露
 
-- Referer 头部 (Referer Header) 可能包含来源页面信息。现代浏览器通常采用 `strict-origin-when-cross-origin`，但同源请求仍可能包含完整 URL；策略和浏览器行为需实际确认。
+- Referer 头部 (Referer Header) 可能包含来源页面信息。现代浏览器通常采用 `strict-origin-when-cross-origin`，但同源请求仍可能包含完整 URL；策略和浏览器行为需实际确认，详见第 8.4 节。
 - 不要把口令、访问令牌或其他敏感值放进 URL 查询参数；URL 可能进入浏览器历史、访问日志、分析系统和 Referer。
 - 网站在 TLS 终止后能读取 HTTP 头部、Cookie 和请求内容；用户代理 (User Agent)、Accept-Language、Client Hints 等信息也可能参与用户关联或浏览器指纹 (Browser Fingerprinting)。
 - TLS/HTTP 流量的目标 IP、连接时序和数据大小等流量元数据 (Traffic Metadata)可能被用于流量分析 (Traffic Analysis)，但链路观察者通常无法据此直接读取 HTTPS 正文。
@@ -1409,11 +1476,82 @@ HTTP/1.1 100 Continue
 
 #### 身份和主机
 
-- `Host`：目标主机名和端口，是 HTTP/1.1 必需头部。
+- `Host`：HTTP/1.1 请求的目标主机名和端口，是必需头部；HTTP/2 与 HTTP/3 通常通过 `:authority` 伪头部表达目标权威信息。
 - `Authorization`：认证凭据，如 `Bearer` 或 `Basic`。
 - `Proxy-Authorization`：向代理 (Proxy)提供凭据。
-- `Origin`：请求来源的协议、主机和端口。
-- `Referer`：来源页面地址，可能受 Referrer-Policy 限制。
+- `Origin`：发起请求的源 (Origin)，通常由 scheme、host、port 组成，不包含路径；可能缺失或为 `null`，不应当作用户身份凭据。
+- `Referer`：发起导航或请求的来源 URL；拼写 `Referer` 是协议字段的历史形式，值可能被 Referrer-Policy 截短或省略。
+
+#### Origin、Referer 与 CORS
+
+`Host`、`Origin` 和 `Referer` 表达不同信息：
+
+| 字段 | 表达的信息 | 示例 |
+| --- | --- | --- |
+| `Host` / `:authority` | 当前请求要到达的目标主机 | `api.example.test` |
+| `Origin` | 发起请求页面的源：scheme、host、port，不含 path、query 或 fragment | `https://app.example.test` |
+| `Referer` | 来源页面 URL；可能包含 path 和 query，不包含 fragment 和 userinfo | `https://app.example.test/orders?tab=active` |
+
+浏览器会在部分跨源请求以及某些非安全方法请求中发送 `Origin`，但并非每个 HTTP 请求都有它。`Origin: null` 可能来自 sandbox、`file:` 或其他不透明源；除非业务明确需要，不应把 `null` 放进宽泛的允许列表。非浏览器客户端可以自行构造这些字段，因此它们不能替代认证或授权。
+
+CORS 预检 (Preflight) 常见请求和响应字段：
+
+```http
+OPTIONS /api/items HTTP/1.1
+Origin: https://app.example.test
+Access-Control-Request-Method: PUT
+Access-Control-Request-Headers: authorization, content-type
+```
+
+```http
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://app.example.test
+Access-Control-Allow-Methods: PUT
+Access-Control-Allow-Headers: Authorization, Content-Type
+Access-Control-Allow-Credentials: true
+Vary: Origin
+```
+
+- `Access-Control-Request-Method` 和 `Access-Control-Request-Headers` 由浏览器放在预检请求中，说明后续请求所需的方法和头部。
+- `Access-Control-Allow-Origin`、`Access-Control-Allow-Methods`、`Access-Control-Allow-Headers` 和 `Access-Control-Allow-Credentials` 由服务器响应，声明允许的跨源访问范围。
+- 带凭据的 CORS 响应不能将 `Access-Control-Allow-Origin` 设为 `*`；应校验来源白名单并返回具体 origin。响应会随请求 `Origin` 改变时，应设置 `Vary: Origin`，避免共享缓存把一个来源的许可响应复用给另一个来源。
+- 示例中的 `Access-Control-Allow-Credentials: true` 适用于浏览器请求选择携带凭据的情形，例如 `fetch(url, { credentials: "include" })`；预检本身通常不携带这些凭据。
+- CORS 控制浏览器脚本能否读取响应，不是服务端访问控制；简单跨源请求仍可能发送。防御 CSRF 还需结合 `SameSite`、CSRF Token、来源校验和敏感操作授权。
+
+#### Referer 与 Referrer-Policy
+
+`Referer` 是请求头，`Referrer-Policy` 是控制浏览器发送来源信息的响应头，也可通过 `<meta name="referrer">` 或元素的 `referrerpolicy` 属性设置。现代浏览器常见默认策略是 `strict-origin-when-cross-origin`：同源请求通常发送完整来源 URL；跨源请求通常只发送 origin；从 HTTPS 降级到 HTTP 时通常不发送。浏览器策略、重定向和请求上下文会影响实际结果，服务端不能假定该头必然存在。
+
+常用策略：
+
+| 策略 | 典型效果 |
+| --- | --- |
+| `no-referrer` | 不发送 `Referer` |
+| `same-origin` | 仅同源请求发送来源 URL |
+| `origin` | 只发送 origin，不含路径 |
+| `strict-origin-when-cross-origin` | 同源发送完整 URL，跨源发送 origin，HTTPS 降级时不发送 |
+| `no-referrer-when-downgrade` | 仅在 HTTPS 到 HTTP 等降级场景省略，跨源时可能仍泄露完整路径 |
+
+不要把访问令牌、口令或其他秘密放进 URL 查询参数；它们可能进入 `Referer`、浏览器历史、代理和服务端日志。敏感页面可使用更严格的 `Referrer-Policy`，并最小化 URL 中的个人信息。
+
+常用响应头示例：
+
+```http
+Referrer-Policy: strict-origin-when-cross-origin
+```
+
+#### Fetch Metadata 请求头
+
+浏览器可发送以下请求头，帮助服务端判断请求上下文：
+
+| 字段 | 常见值和含义 |
+| --- | --- |
+| `Sec-Fetch-Site` | `same-origin`、`same-site`、`cross-site` 或 `none`；same-site 不等于 same-origin。 |
+| `Sec-Fetch-Mode` | 请求模式，如 `navigate`、`cors`、`no-cors`、`same-origin` 或 `websocket`。 |
+| `Sec-Fetch-Dest` | 目标类型，如 `document`、`image`、`script`；`empty` 常见于 fetch/XHR。 |
+| `Sec-Fetch-User` | 用户触发导航时通常为 `?1`。 |
+
+`same-site` 不等于 `same-origin`：例如同一站点的不同子域可能属于 same-site，但仍是不同 origin，仍受 CORS 等跨源规则约束。服务端可将 `Sec-Fetch-Site: cross-site` 用作拒绝某些跨站状态变更请求的纵深防御信号。该机制不能替代 CSRF 防护；非浏览器客户端能够伪造同名头部。
 
 #### 资源表示
 
@@ -1452,6 +1590,22 @@ HTTP/1.1 100 Continue
 - `Date`：服务器生成响应的时间。
 
 代理头 (Proxy Header)中的客户端地址应来自受信代理 (Proxy)，否则可能被伪造。
+
+标准 `Forwarded` 可包含 `for`、`proto` 和 `host` 参数；常见扩展字段为 `X-Forwarded-*`。例如：
+
+```http
+Forwarded: for=198.51.100.7;proto=https;host=app.example.test
+```
+
+或使用扩展字段：
+
+```http
+X-Forwarded-For: 198.51.100.7, 203.0.113.8
+X-Forwarded-Proto: https
+X-Forwarded-Host: app.example.test
+```
+
+这些字段本身都不提供真实性保证：入口代理应按统一策略清理或重建它们，应用只应信任明确配置的代理链，不能直接把客户端提交的值用于访问控制、审计身份或生成安全链接。
 
 #### 连接与升级
 
@@ -1529,17 +1683,36 @@ Digest: sha-256=...
 \r\n
 ```
 
-分块报文不能同时设置 `Transfer-Encoding: chunked` 和有效的 `Content-Length`；正常情况下代理 (Proxy)应正确保留或重组两种长度语义。
+HTTP/1.1 发送方不得在同一消息中同时发送 `Transfer-Encoding` 和 `Content-Length`。代理 (Proxy)若原样转发分块消息，不应再附加 `Content-Length`；若先解块并重新生成消息，则应移除旧的 `Transfer-Encoding`，并仅在能够准确计算时设置新的 `Content-Length`。
 
 ### 8.9 Multipart 与文件上传
 
-常见上传格式：
+`multipart/form-data` 将一个请求体拆成多个 part。外层 `Content-Type` 中的 `boundary` 参数值不带前导的两个连字符；正文中的每个分隔行以 `--` 加 boundary 开始，结束分隔行还要再加 `--`。
 
 ```text
-Content-Type: multipart/form-data; boundary=...
+POST /upload HTTP/1.1
+Host: upload.example.test
+Content-Type: multipart/form-data; boundary=demo-boundary-42
+
+--demo-boundary-42
+Content-Disposition: form-data; name="title"
+
+Quarterly report
+--demo-boundary-42
+Content-Disposition: form-data; name="file"; filename="report.txt"
+Content-Type: text/plain; charset=utf-8
+
+Report contents
+--demo-boundary-42--
 ```
 
-正文中的 boundary 不应随机在文件内容中出现。接收端应限制：
+- 每个 part 由 boundary 分隔，可包含 `Content-Disposition`、`Content-Type` 等自己的头部；空行后是该 part 的内容。
+- boundary 分隔线必须与被封装的 part 内容区分开。文件内容可以是任意字节，不应把整个 multipart 请求体当作单一文本字符串解析。
+- 外层 `Content-Length`（若使用）覆盖整个 multipart 编码后的请求体，包括 boundary、各 part 头部和分隔符，不只是文件字节数。
+- 浏览器使用 `FormData` 上传时，不要手动设置外层 `Content-Type: multipart/form-data`；应让浏览器生成并同时写入匹配的 boundary 参数。
+- 文件名、扩展名和客户端提交的 part `Content-Type` 都是不可信元数据，不应直接用作服务器文件路径或安全判断依据。
+
+接收端还应限制：
 
 - 单个文件大小。
 - 整个请求体大小。
@@ -2288,7 +2461,12 @@ tcp.analysis.zero_window
 | 浏览器 | Browser |
 | 用户代理 | User Agent |
 | 浏览器指纹 | Browser Fingerprinting |
+| 来源字段 | `Origin` Request Header |
+| 来源页面字段 | `Referer` Request Header |
 | 来源策略 | Referrer-Policy |
+| 跨源预检 | CORS Preflight |
+| 浏览器请求上下文元数据 | Fetch Metadata Request Headers |
+| 代理转发字段 | `Forwarded` / `X-Forwarded-*` Headers |
 | 路由器 | Router |
 | 交换机 | Switch |
 | 网段 | Network Segment |
