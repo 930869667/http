@@ -152,6 +152,31 @@ flowchart LR
     end
 ```
 
+以下示意图进一步标出各层添加或处理的信息。向下发送时逐层封装；接收端则从外到内逐层解析：
+
+```mermaid
+flowchart TB
+    APP["HTTP 应用数据<br/>请求/响应内容，或 HTTP/2、HTTP/3 帧"]
+    TLS["TLS（HTTP/1.1、HTTP/2 使用 HTTPS 时）<br/>TLS 记录头 + 受加密与完整性保护的数据"]
+    TCP["TCP 段<br/>首部：源/目的端口、序号/确认号、标志位、窗口、校验和<br/>负载：TLS 记录或 HTTP 字节"]
+    QUIC["QUIC 包（HTTP/3）<br/>连接 ID、包号等头字段 + 加密且受完整性保护的负载"]
+    UDP["UDP 数据报<br/>首部：源/目的端口、长度、校验和"]
+    IP["IP 包<br/>首部：源/目的 IP、TTL（IPv4）或 Hop Limit（IPv6）、上层协议号等"]
+    LINK["链路层帧（以太网示例）<br/>帧头：源/目的 MAC、类型等；帧尾通常有 FCS"]
+    PHY["物理层<br/>把帧编码为比特并转换成电、光或无线信号；通常不添加类似 IP/TCP 的首部"]
+
+    APP -->|HTTP/1.1、HTTP/2 HTTPS| TLS --> TCP
+    APP -->|HTTP/3| QUIC --> UDP
+    APP -->|明文 HTTP/1.1| TCP
+    TCP --> IP
+    UDP --> IP
+    IP --> LINK --> PHY
+```
+
+- 源/目的端口用于区分主机上的传输层通信端点；IP 地址用于标识网络层通信双方。NAT、代理或隧道等中间设备可能改写或封装这些信息。
+- 源/目的 MAC 地址用于当前链路上的帧转发，通常标识本链路的发送方和下一跳；经过路由器时，链路层帧会被重新封装，MAC 地址通常随每一跳改变，而 IP 地址一般保持端到端（NAT 等情况除外）。
+- 图中字段是常见首部信息的概览，不同协议版本、选项和实现会有所不同；网卡卸载等机制也可能让抓包看不到某些链路层字段。
+
 - 普通 HTTP/1.1 不使用 TLS 时，数据直接进入 TCP；HTTP/1.1 和 HTTP/2 使用 HTTPS 时，TLS 记录由 TCP 承载。
 - HTTP/3 帧通过 QUIC 流传输，QUIC 包由 UDP 数据报承载；QUIC 使用 TLS 1.3 的握手和密钥派生机制，但应用数据由 QUIC 加密，不是传统 TLS 记录。
 - TCP 段、IP 包和链路层帧的大小与边界由传输和网络条件决定，不对应单个 HTTP 请求或响应。
@@ -221,6 +246,42 @@ sequenceDiagram
 1. 同步双方初始序列号。
 2. 确认双方具备发送和接收能力。
 3. 建立 TCP 连接状态以支持重传、流量控制和拥塞控制。
+
+TCP 连接状态会随握手、数据传输和关闭过程变化。下图展示常见的主动/被动打开与正常关闭路径；为便于学习，未列出 RST、超时和重传等异常处理路径。
+
+```mermaid
+stateDiagram-v2
+    state "SYN-SENT" as SYN_SENT
+    state "SYN-RECEIVED" as SYN_RECEIVED
+    state "ESTABLISHED" as ESTABLISHED
+    state "FIN-WAIT-1" as FIN_WAIT_1
+    state "FIN-WAIT-2" as FIN_WAIT_2
+    state "CLOSE-WAIT" as CLOSE_WAIT
+    state "CLOSING" as CLOSING
+    state "LAST-ACK" as LAST_ACK
+    state "TIME-WAIT" as TIME_WAIT
+
+    [*] --> CLOSED
+    CLOSED --> LISTEN: 被动打开（listen）
+    CLOSED --> SYN_SENT: 主动打开，发送 SYN
+    LISTEN --> SYN_RECEIVED: 收到 SYN，发送 SYN+ACK
+    LISTEN --> SYN_SENT: 主动打开，发送 SYN
+    SYN_SENT --> ESTABLISHED: 收到 SYN+ACK，发送 ACK
+    SYN_SENT --> SYN_RECEIVED: 同时打开，收到 SYN，发送 SYN+ACK
+    SYN_RECEIVED --> ESTABLISHED: 收到 ACK
+    ESTABLISHED --> FIN_WAIT_1: 主动关闭，发送 FIN
+    ESTABLISHED --> CLOSE_WAIT: 收到 FIN，发送 ACK
+    FIN_WAIT_1 --> FIN_WAIT_2: 收到 ACK，确认本端 FIN
+    FIN_WAIT_1 --> CLOSING: 收到 FIN，发送 ACK
+    FIN_WAIT_1 --> TIME_WAIT: 收到 FIN+ACK，发送 ACK
+    FIN_WAIT_2 --> TIME_WAIT: 收到 FIN，发送 ACK
+    CLOSE_WAIT --> LAST_ACK: 应用关闭，发送 FIN
+    CLOSING --> TIME_WAIT: 收到 ACK，确认本端 FIN
+    LAST_ACK --> CLOSED: 收到 ACK
+    TIME_WAIT --> CLOSED: 等待 2MSL 超时
+```
+
+`TIME-WAIT` 通常由主动关闭方进入，用于确保对端收到最终 ACK，并让旧连接中的延迟报文过期。实际 TCP 状态转换还会受到复位、超时、重传等事件影响。
 
 完整关闭需要两方向分别发送 FIN 和 ACK：
 
